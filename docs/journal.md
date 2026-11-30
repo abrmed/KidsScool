@@ -162,6 +162,14 @@
 - Annotation dans l'application : bouton « 🖍️ Annoter le texte », surligneur (jaune important, vert personnages/indices, rose mots difficiles, gomme), « ✏️ Note » par paragraphe, consigne selon le niveau ; annotations gardées pendant toute la leçon, enregistrées avec le résultat et visibles dans l'Espace parents (et dans la fiche envoyée).
 - Testé : 145 000 questions, 0 problème ; navigateur 43/43.
 
+### Étape L : textes longs et défi concentration — ✅ 2026-11-30
+- 3 nouveaux textes originaux longs : « L'affaire du trophée disparu » (N3, enquête, 736 mots), « Le Saint-Laurent, un fleuve qui respire » (N4, informatif, 869 mots), « La nuit sur le mont Albert » (N5, nouvelle, 1 217 mots) — 10 questions + 2 réponses écrites chacun.
+- Redistribution : longueurs par niveau N1 201 · N2 277-331 · N3 343-736 · N4 494-869 · N5 645-1 217 mots.
+- Défi concentration (N3+) : phase de lecture avant les questions, chronomètre, temps conseillé, bouton actif après 40 % du temps conseillé, annotation possible ; temps de lecture visible pour les parents ; +5 points.
+- Défi mémoire (N5) : questions sans le texte, +15 points.
+- Testé : 145 000 questions, 0 problème ; navigateur 46/46.
+- Alloprof : impossible d'intégrer leurs livres et romans (droit d'auteur). Alternatives proposées : liens, classiques du domaine public, « mon propre livre ».
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Fermer les anciens services : supprimer le projet Supabase (il contient encore 2 comptes), révoquer le jeton.
 2. (fait) Mise en ligne sur GitHub Pages.

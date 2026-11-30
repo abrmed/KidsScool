@@ -7,12 +7,12 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { BlocTexte } from "@/components/BlocTexte";
 import { Dictee } from "@/components/Dictee";
 import { Chargement, boutonPrincipal, boutonSecondaire, champ } from "@/components/ui";
-import { CONSIGNES_ANNOTATION, QUESTIONS_PAR_LECON, estNiveau, trouverTexte, trouverUnite } from "@/contenu";
+import { CONSIGNES_ANNOTATION, QUESTIONS_PAR_LECON, compterMots, estNiveau, trouverTexte, trouverUnite } from "@/contenu";
 import { creerHasard, melanger } from "@/contenu/outils";
 import { NOMS_NIVEAUX, type Annotation, type Niveau, type Question } from "@/contenu/types";
 import { afficherScore, bonneReponse, etoiles, evaluer } from "@/lib/correction";
 import { encoderFiche, lienFiche } from "@/lib/fiche";
-import { enregistrerResultat, nouvelId, useDonnees, type ReponseEleve, type Resultat } from "@/lib/stockage";
+import { enregistrerResultat, nouvelId, pointsLecon, useDonnees, type ReponseEleve, type Resultat } from "@/lib/stockage";
 
 export default function PageLecon() {
   return (
@@ -43,6 +43,8 @@ function Lecon() {
   const [enregistree, setEnregistree] = useState(false);
   const [pret, setPret] = useState<{ resultat: Resultat; lien: string } | null>(null);
   const [annotations, setAnnotations] = useState<Record<string, Annotation>>({});
+  // Défi concentration (lecture, niveau 3 et plus) : on lit tout le texte avant les questions.
+  const [lecture, setLecture] = useState<{ tempsLecture: number; defiMemoire: boolean } | null>(null);
   const [envoi, setEnvoi] = useState<"envoyee" | "annulee" | "impossible" | null>(null);
 
   useEffect(() => {
@@ -54,6 +56,20 @@ function Lecon() {
   const retour = `/matiere/?m=${matiere.id}`;
 
   if (resultat) return <EcranFin resultat={resultat} retour={retour} envoi={envoi} />;
+
+  const texteLecon = trouverTexte(questions.find((q) => q.texteId)?.texteId);
+  if (texteLecon && niveau >= 3 && !lecture) {
+    return (
+      <PhaseLecture
+        texte={texteLecon}
+        niveau={niveau}
+        retour={retour}
+        annotations={annotations[texteLecon.id]}
+        onAnnotations={(a) => setAnnotations((x) => ({ ...x, [texteLecon.id]: a }))}
+        onTermine={(tempsLecture, defiMemoire) => setLecture({ tempsLecture, defiMemoire })}
+      />
+    );
+  }
 
   const index = reponses.length;
   const question = questions[index];
@@ -91,6 +107,7 @@ function Lecon() {
       total: nouvelles.length,
       reponses: nouvelles,
       ...(Object.keys(annotations).length ? { annotations } : {}),
+      ...(lecture ? { tempsLecture: lecture.tempsLecture, defiMemoire: lecture.defiMemoire } : {}),
     };
   }
 
@@ -147,6 +164,7 @@ function Lecon() {
         annotations={question.texteId ? annotations[question.texteId] : undefined}
         onAnnotations={(a) => question.texteId && setAnnotations((x) => ({ ...x, [question.texteId!]: a }))}
         consigneAnnotation={CONSIGNES_ANNOTATION[niveau]}
+        cacherTexte={lecture?.defiMemoire}
       />
     </main>
   );
@@ -161,6 +179,7 @@ function CarteQuestion({
   annotations,
   onAnnotations,
   consigneAnnotation,
+  cacherTexte,
 }: {
   question: Question;
   graine: number;
@@ -170,6 +189,7 @@ function CarteQuestion({
   annotations?: Annotation;
   onAnnotations?: (a: Annotation) => void;
   consigneAnnotation?: string;
+  cacherTexte?: boolean;
 }) {
   const [valeur, setValeur] = useState("");
   const [demarche, setDemarche] = useState("");
@@ -194,7 +214,8 @@ function CarteQuestion({
 
   return (
     <section className="flex flex-1 animate-apparaitre flex-col gap-5">
-      {texte && <BlocTexte texte={texte} annotations={annotations} onAnnotations={onAnnotations} consigne={consigneAnnotation} />}
+      {texte && !cacherTexte && <BlocTexte texte={texte} annotations={annotations} onAnnotations={onAnnotations} consigne={consigneAnnotation} />}
+      {texte && cacherTexte && <p className="rounded-2xl bg-amber-100 px-4 py-2 font-bold text-amber-900 dark:bg-amber-950 dark:text-amber-100">⭐ Défi mémoire : réponds sans revoir le texte !</p>}
       <div>
         <p className="font-bold uppercase tracking-wide text-primaire">{question.consigne}</p>
         <h1 className={`mt-1 font-semibold leading-snug ${texte ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl"}`}>{question.enonce}</h1>
@@ -324,6 +345,68 @@ function CarteQuestion({
   );
 }
 
+/** Défi concentration : lire tout le texte (chronomètre, temps conseillé) avant les questions. */
+function PhaseLecture({
+  texte,
+  niveau,
+  retour,
+  annotations,
+  onAnnotations,
+  onTermine,
+}: {
+  texte: NonNullable<ReturnType<typeof trouverTexte>>;
+  niveau: Niveau;
+  retour: string;
+  annotations?: Annotation;
+  onAnnotations: (a: Annotation) => void;
+  onTermine: (tempsLecture: number, defiMemoire: boolean) => void;
+}) {
+  const [debut] = useState(() => Date.now());
+  const [maintenant, setMaintenant] = useState(() => Date.now());
+  const [defiMemoire, setDefiMemoire] = useState(false);
+  useEffect(() => {
+    const t = setInterval(() => setMaintenant(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const mots = compterMots(texte);
+  const conseille = Math.max(1, Math.round(mots / 150)); // ≈ 150 mots par minute en lecture attentive
+  // Temps minimum avant de passer aux questions (pour éviter de « sauter » la lecture).
+  const test = typeof window !== "undefined" && (window as unknown as { __KIDSSCHOOL_TEST?: boolean }).__KIDSSCHOOL_TEST;
+  const minimum = test ? 0 : Math.round(conseille * 60_000 * 0.4);
+  const ecoule = maintenant - debut;
+  const reste = Math.max(0, minimum - ecoule);
+  const mmss = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, "0")}`;
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-5 px-4 py-6 sm:py-10">
+      <div className="flex items-center gap-3">
+        <Link href={retour} aria-label="Quitter la leçon" className="flex h-11 w-11 items-center justify-center rounded-2xl bg-surface text-xl font-bold shadow-sm ring-1 ring-bordure hover:bg-primaire-doux">✕</Link>
+        <p className="font-titre text-xl font-semibold">🎯 Défi concentration</p>
+      </div>
+      <section className="rounded-3xl bg-linear-to-br from-emerald-500 to-teal-700 p-5 text-white shadow-lg">
+        <p className="font-semibold">Lis tout le texte attentivement avant de répondre. Tu peux l&apos;annoter !</p>
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1 font-bold">
+          <span>⏱️ {mmss(ecoule)}</span>
+          <span>📏 {mots} mots</span>
+          <span>🎯 Temps conseillé : environ {conseille} min</span>
+        </div>
+      </section>
+      <BlocTexte texte={texte} annotations={annotations} onAnnotations={onAnnotations} consigne={CONSIGNES_ANNOTATION[niveau]} pleineHauteur />
+      {niveau >= 5 && (
+        <label className="flex items-start gap-3 rounded-2xl bg-amber-100 p-4 font-semibold text-amber-950 dark:bg-amber-950 dark:text-amber-50">
+          <input type="checkbox" className="mt-1 h-5 w-5" checked={defiMemoire} onChange={(e) => setDefiMemoire(e.target.checked)} />
+          <span>⭐ <strong>Défi mémoire</strong> : je réponds aux questions sans revoir le texte (+15 points bonus).</span>
+        </label>
+      )}
+      <div className="sticky bottom-0 bg-fond/90 pb-2 pt-3 backdrop-blur">
+        <button type="button" disabled={reste > 0} onClick={() => onTermine(Date.now() - debut, defiMemoire)} className={`${boutonPrincipal} w-full`}>
+          {reste > 0 ? `Lis encore un peu… (${mmss(reste)})` : "J'ai fini de lire → Questions"}
+        </button>
+      </div>
+    </main>
+  );
+}
+
 const BRAVO = ["Bravo, c'est juste ! 🎉", "Excellent ! ⭐", "Super, bonne réponse ! 💪", "Parfait ! 🙌"];
 
 /** Correction immédiate : juste ou non, la bonne réponse et l'explication pour comprendre. */
@@ -422,7 +505,7 @@ function EcranFin({ resultat, retour, envoi }: { resultat: Resultat; retour: str
           {afficherScore(resultat.score)}<span className="text-4xl text-white/80">/{resultat.total}</span>
         </p>
         <p className="mt-1 text-4xl" aria-label={`${nb} étoile(s) sur 3`}>{[1, 2, 3].map((k) => (k <= nb ? "⭐" : "☆")).join(" ")}</p>
-        <p className="mt-2 font-bold">+{Math.round(10 + resultat.score * 2)} points ⚡</p>
+        <p className="mt-2 font-bold">+{pointsLecon(resultat)} points ⚡{resultat.defiMemoire ? " (dont 15 pour le défi mémoire ⭐)" : ""}</p>
       </div>
 
       <p className="relative text-sm font-semibold text-texte-doux">

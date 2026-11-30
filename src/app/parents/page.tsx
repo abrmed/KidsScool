@@ -216,6 +216,8 @@ function DetailResultat({ r, ouvertParDefaut = false }: { r: Resultat; ouvertPar
             {r.uniteTitre} · Niveau {r.niveau} ({NOMS_NIVEAUX[r.niveau]}) · {dateHeure(r.fin)} · {duree(r.fin - r.debut)}
             {r.importee ? " · 📨 fiche reçue" : ""}
             {commentable ? (r.revue?.publieeLe ? " · 👀 commentaires montrés" : " · ✍️ à réviser") : ""}
+            {r.tempsLecture ? ` · ⏱️ lecture : ${duree(r.tempsLecture)}` : ""}
+            {r.defiMemoire ? " · ⭐ défi mémoire" : ""}
           </span>
         </span>
         <span aria-hidden className="text-xl transition group-open:rotate-180">⌄</span>

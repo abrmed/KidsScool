@@ -2,9 +2,10 @@
 // Parcours progressifs : textes courts (≈200 mots) jusqu'à des textes longs (≈750 mots).
 import { melanger } from "./outils";
 import { COMPREHENSION_PLUS, REDACTIONS_PLUS } from "./lecture2";
+import { COMPREHENSION_LONGS, REDACTIONS_LONGS } from "./lecture3";
 import { REDACTIONS as REDACTIONS_BASE } from "./redactions";
 
-const REDACTIONS = { ...REDACTIONS_BASE, ...REDACTIONS_PLUS };
+const REDACTIONS = { ...REDACTIONS_BASE, ...REDACTIONS_PLUS, ...REDACTIONS_LONGS };
 import type { Niveau, Question, Texte, Unite } from "./types";
 
 type Lecture = { niveau: Niveau; texte: Texte; questions: Question[] };
@@ -154,7 +155,7 @@ const COMPREHENSION: Lecture[] = [
     ],
   },
   {
-    niveau: 3,
+    niveau: 2,
     texte: carnet,
     questions: [
       c("Pourquoi Samuel va-t-il à la bibliothèque ce mardi-là ?", "Pour éviter Maxime et sa bande", ["Pour faire ses devoirs", "Pour rencontrer Inès", "Pour emprunter un livre de dragons"], "Paragraphe 1 : il s'y est « réfugié pour éviter de croiser Maxime et sa bande »."),
@@ -170,7 +171,7 @@ const COMPREHENSION: Lecture[] = [
     ],
   },
   {
-    niveau: 4,
+    niveau: 3,
     texte: cellulaire,
     questions: [
       c("Quelle est la thèse (l'opinion) de l'auteur ?", "Interdire le cellulaire en classe est une bonne décision.", ["Le cellulaire est indispensable en classe.", "Chaque élève devrait décider lui-même.", "Il faut aussi interdire les tablettes."], "Paragraphe 1 : « À mon avis, interdire le cellulaire pendant les cours est une bonne décision ».", "Texte argumentatif"),
@@ -186,7 +187,7 @@ const COMPREHENSION: Lecture[] = [
     ],
   },
   {
-    niveau: 5,
+    niveau: 4,
     texte: portage,
     questions: [
       c("Comment Rosalie réagit-elle d'abord à l'idée du voyage ?", "Elle accepte sans enthousiasme", ["Elle saute de joie", "Elle refuse net", "Elle invite ses amies"], "Paragraphe 1 : elle accepte « du bout des lèvres » et aurait préféré la piscine."),
@@ -339,7 +340,7 @@ const ROMAN: Lecture[] = [
   },
 ];
 
-const TOUTE_LA_COMPREHENSION: Lecture[] = [...COMPREHENSION, ...COMPREHENSION_PLUS];
+const TOUTE_LA_COMPREHENSION: Lecture[] = [...COMPREHENSION, ...COMPREHENSION_PLUS, ...COMPREHENSION_LONGS];
 
 export const TEXTES: Record<string, Texte> = Object.fromEntries(
   [...TOUTE_LA_COMPREHENSION, ...ROMAN].map((l) => [l.texte.id, { ...l.texte, resume: l.texte.resume ?? RESUMES[l.texte.id] }]),

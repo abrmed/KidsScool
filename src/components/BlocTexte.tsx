@@ -20,6 +20,7 @@ export function BlocTexte({
   annotations,
   onAnnotations,
   consigne,
+  pleineHauteur = false,
 }: {
   texte: Texte;
   ouvert?: boolean;
@@ -28,6 +29,8 @@ export function BlocTexte({
   onAnnotations?: (a: Annotation) => void;
   /** Consigne d'annotation (selon le niveau). */
   consigne?: string;
+  /** Texte affiché en entier, sans zone défilante (phase de lecture). */
+  pleineHauteur?: boolean;
 }) {
   const [annoter, setAnnoter] = useState(false);
   const [stylo, setStylo] = useState<CouleurSurligneur | "gomme">("jaune");
@@ -91,7 +94,7 @@ export function BlocTexte({
         </div>
       )}
 
-      <div className={`overflow-y-auto border-t border-bordure px-4 pb-4 pt-3 ${annoter ? "max-h-[60vh]" : "max-h-[45vh] sm:max-h-[55vh]"}`} tabIndex={0} aria-label={`Texte : ${texte.titre}`}>
+      <div className={`border-t border-bordure px-4 pb-4 pt-3 ${pleineHauteur ? "" : `overflow-y-auto ${annoter ? "max-h-[60vh]" : "max-h-[45vh] sm:max-h-[55vh]"}`}`} tabIndex={0} aria-label={`Texte : ${texte.titre}`}>
         {texte.paragraphes.map((p, i) => {
           let n = -1;
           const morceaux = p.split(/(\s+)/);

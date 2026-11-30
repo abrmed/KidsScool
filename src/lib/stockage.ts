@@ -57,7 +57,15 @@ export type Resultat = {
   revue?: Revue;
   /** Annotations de l'élève sur le texte de lecture (par identifiant de texte). */
   annotations?: Record<string, Annotation>;
+  /** Défi concentration : temps passé à lire le texte avant les questions (ms). */
+  tempsLecture?: number;
+  /** Défi mémoire : l'élève a répondu sans revoir le texte. */
+  defiMemoire?: boolean;
 };
+
+/** Points gagnés pour une leçon (bonus de lecture et de défi mémoire). */
+export const pointsLecon = (r: Pick<Resultat, "score" | "tempsLecture" | "defiMemoire">) =>
+  Math.round(10 + r.score * 2 + (r.tempsLecture ? 5 : 0) + (r.defiMemoire ? 15 : 0));
 
 type Progression = Record<string, Partial<Record<Niveau, number>>>; // « matiere/unite » → niveau → meilleures étoiles
 
@@ -145,7 +153,7 @@ export function enregistrerResultat(r: Resultat, etoilesGagnees: number) {
     return {
       ...d,
       progression: { ...d.progression, [r.profilId]: prog },
-      xp: { ...d.xp, [r.profilId]: (d.xp[r.profilId] ?? 0) + Math.round(10 + r.score * 2) },
+      xp: { ...d.xp, [r.profilId]: (d.xp[r.profilId] ?? 0) + pointsLecon(r) },
       serie: { ...d.serie, [r.profilId]: serie },
       resultats: [r, ...d.resultats].slice(0, MAX_RESULTATS),
     };

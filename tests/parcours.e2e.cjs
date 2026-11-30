@@ -45,6 +45,8 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   const b = await chromium.launch();
   const tel = devices["iPhone 13"];
   const ctx = await b.newContext({ ...tel, permissions: ["clipboard-read", "clipboard-write"] });
+  // En test, on n'attend pas le temps minimum de lecture du « Défi concentration ».
+  await ctx.addInitScript(() => { window.__KIDSSCHOOL_TEST = true; });
   const p = await ctx.newPage();
 
   // 1. Première utilisation : code parent + premier joueur
@@ -137,6 +139,16 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await p.waitForSelector("text=Lien copié");
   const lienLecture = await p.evaluate(() => navigator.clipboard.readText());
 
+  // 4b. Défi concentration (niveau 5) : lecture d'abord, puis questions sans le texte (défi mémoire)
+  await p.goto(URL + "/lecon/?m=francais&u=comprehension&n=5"); await p.waitForSelector("text=Défi concentration");
+  ok(await p.isVisible("text=Temps conseillé") && await p.isVisible("text=J'ai fini de lire"), "Défi concentration : phase de lecture avec chronomètre");
+  await capture(p, S, "s5g-defi-lecture");
+  await p.click("text=Défi mémoire"); await p.click("text=J'ai fini de lire");
+  await p.waitForSelector("text=1/8");
+  ok(await p.isVisible("text=réponds sans revoir le texte") && !(await p.isVisible("text=Relire")), "Défi mémoire : les questions s'affichent sans le texte");
+  await faireLecon(p, 8);
+  ok(await p.isVisible("text=dont 15 pour le défi mémoire"), "Défi mémoire : points bonus à la fin");
+
   // 5. Dictée
   await p.goto(URL + "/lecon/?m=francais&u=dictee&n=1"); await p.waitForSelector("text=Écoute et écris la phrase");
   ok(await p.isVisible("text=Écouter") && await p.isVisible("text=Lentement"), "Dictée : boutons d'écoute présents");
@@ -152,8 +164,8 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(await p.isVisible("text=Code incorrect"), "Espace parents : mauvais code refusé");
   await p.fill("#code", "2468"); await p.click("text=Ouvrir");
   await p.waitForSelector("text=Corrections détaillées");
-  await p.locator("details", { hasText: "Compréhension de texte" }).first().locator("summary").first().click();
-  const det = p.locator("details", { hasText: "Compréhension de texte" }).first();
+  const det = p.locator("details", { hasText: "Compréhension de texte · Niveau 1" }).first();
+  await det.locator("summary").first().click();
   ok(/Réponse modèle/.test(await det.textContent()) && /Ta note/.test(await det.textContent()), "Espace parents : réponse modèle, commentaires et note ajustable");
   ok(/2 mots surlignés, 1 note/.test(await det.textContent()), "Espace parents : les annotations de l'enfant sont visibles");
   await det.locator('[aria-label="Note de la question 7"] button', { hasText: "1" }).first().click();
@@ -216,7 +228,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await p.click("text=🖨️ Imprimer"); await p.waitForSelector("text=Imprimer une feuille");
   await p.click('button:has-text("Niveau 3")');
   const cartes = await p.locator('[aria-label="Catalogue des textes"] li').count();
-  ok(cartes === 2, `Impression : catalogue du niveau 3 avec résumé et nombre de pages (${cartes} textes)`);
+  ok(cartes === 3, `Impression : catalogue du niveau 3 avec résumé et nombre de pages (${cartes} textes)`);
   await p.click('button:has-text("Tous les niveaux")');
   await p.locator('[aria-label="Catalogue des textes"] button', { hasText: "La lettre de 1918" }).click();
   ok(await p.isVisible("text=Feuille d'exercices") && await p.isVisible("text=Mes notes"), "Impression : texte choisi avec marge d'annotation");
