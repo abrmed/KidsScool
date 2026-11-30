@@ -239,6 +239,12 @@ function DetailResultat({ r, ouvertParDefaut = false }: { r: Resultat; ouvertPar
                 <p className="mt-1 text-sm text-texte-doux">Choix proposés : {[rep.question.bonne, ...rep.question.autres].join(" · ")}</p>
               )}
               <dl className="mt-2 grid gap-1 text-base sm:grid-cols-[auto_1fr] sm:gap-x-3">
+                {rep.demarche && (
+                  <>
+                    <dt className="font-bold">Démarche :</dt>
+                    <dd className="whitespace-pre-wrap rounded-xl bg-white/70 p-2 font-mono text-sm dark:bg-black/20">{rep.demarche}</dd>
+                  </>
+                )}
                 <dt className="font-bold">Réponse donnée :</dt>
                 <dd className={pts >= 1 || ecrit ? "whitespace-pre-wrap font-semibold" : "font-semibold text-rose-700 line-through decoration-2 dark:text-rose-300"}>{rep.donnee || "(vide)"}</dd>
                 {(pts < 1 || ecrit) && (

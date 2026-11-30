@@ -8,6 +8,7 @@ const ok = (c, m) => { out.push(`[${c ? "OK" : "ÉCHEC"}] ${m}`); console.log(ou
 
 async function repondreAuHasard(p) {
   // Répond sans connaître la réponse (le site ne la montre jamais à l'élève).
+  if (await p.locator("#demarche").count()) await p.fill("#demarche", "1) Je calcule ce qui manque.\n2) Je divise.");
   if (await p.locator('[role="radio"]').count()) await p.locator('[role="radio"]').first().click();
   else if (await p.locator("#reponse").count()) await p.fill("#reponse", "3");
   else if (await p.locator("#redaction").count()) await p.fill("#redaction", "Je pense que le personnage est content parce que c'est la fin.");
@@ -75,6 +76,13 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await capture(p, S, "s3b-irreguliers");
   await p.goto(URL + "/matiere/?m=maths"); await p.waitForSelector("text=Résolution de problèmes");
   ok(true, "Maths : unité « Résolution de problèmes » présente");
+  await p.click('a[href*="u=situations&n=1"]'); await p.waitForSelector("text=Ta démarche");
+  ok(await p.locator("button", { hasText: /^Valider$/ }).isDisabled(), "Situation-problème : impossible de valider sans démarche");
+  await p.fill("#demarche", "1) Il manque 1 155 $.\n2) 1 155 ÷ 1,25 = 924");
+  await p.fill("#reponse", "924");
+  await p.locator("button", { hasText: /^Valider$/ }).click(); await p.waitForSelector('[role="status"]');
+  ok(/Solution complète/.test(await p.textContent('[role="status"]')), "Situation-problème : la solution complète s'affiche après la réponse");
+  await capture(p, S, "s3c-situation");
   await p.goto(URL + "/accueil/"); await p.waitForSelector("text=Mes matières");
 
   // 3. Chemin + leçon de maths

@@ -57,11 +57,19 @@ function Lecon() {
   const index = reponses.length;
   const question = questions[index];
 
-  function avecReponse(donnee: string): ReponseEleve[] {
+  function avecReponse(donnee: string, demarche?: string): ReponseEleve[] {
     const ev = evaluer(question, donnee);
     return [
       ...reponses,
-      { question, donnee, correcte: ev.points === 1, points: ev.points, commentaires: ev.commentaires, bonneReponse: bonneReponse(question) },
+      {
+        question,
+        donnee,
+        correcte: ev.points === 1,
+        points: ev.points,
+        commentaires: ev.commentaires,
+        bonneReponse: bonneReponse(question),
+        ...(demarche ? { demarche } : {}),
+      },
     ];
   }
 
@@ -85,13 +93,13 @@ function Lecon() {
   }
 
   /** Dernière question corrigée : on prépare déjà la fiche, pour que l'envoi s'ouvre au toucher suivant. */
-  function preparerFiche(donnee: string) {
-    const r = construireResultat(avecReponse(donnee));
+  function preparerFiche(donnee: string, demarche?: string) {
+    const r = construireResultat(avecReponse(donnee, demarche));
     encoderFiche(r).then((code) => setPret({ resultat: r, lien: lienFiche(code) }));
   }
 
-  function repondre(donnee: string) {
-    const nouvelles = avecReponse(donnee);
+  function repondre(donnee: string, demarche?: string) {
+    const nouvelles = avecReponse(donnee, demarche);
     setReponses(nouvelles);
     if (nouvelles.length === questions.length && !enregistree) {
       const r = pret?.resultat ?? construireResultat(nouvelles);
@@ -148,11 +156,13 @@ function CarteQuestion({
 }: {
   question: Question;
   graine: number;
-  onValider: (r: string) => void;
-  onCorrige?: (r: string) => void;
+  onValider: (r: string, demarche?: string) => void;
+  onCorrige?: (r: string, demarche?: string) => void;
   derniere: boolean;
 }) {
   const [valeur, setValeur] = useState("");
+  const [demarche, setDemarche] = useState("");
+  const avecDemarche = question.type === "saisie" && !!question.demarche;
   const [choisis, setChoisis] = useState<number[]>([]); // indices des tuiles (questions « ordre »)
   const [correction, setCorrection] = useState<ReturnType<typeof evaluer> | null>(null);
 
@@ -161,12 +171,12 @@ function CarteQuestion({
 
   const reponse = question.type === "ordre" ? choisis.map((i) => tuiles[i]).join(" ") : valeur;
   const nbMots = valeur.trim().split(/\s+/).filter(Boolean).length;
-  const pret = reponse.trim().length > 0 && !correction;
+  const pret = reponse.trim().length > 0 && (!avecDemarche || demarche.trim().length >= 3) && !correction;
 
   function valider() {
     if (!pret) return;
     setCorrection(evaluer(question, reponse));
-    onCorrige?.(reponse);
+    onCorrige?.(reponse, avecDemarche ? demarche : undefined);
   }
 
   const texte = trouverTexte(question.texteId);
@@ -202,6 +212,23 @@ function CarteQuestion({
               {o}
             </button>
           ))}
+        </div>
+      )}
+
+      {avecDemarche && (
+        <div className="flex flex-col gap-2">
+          <label htmlFor="demarche" className="font-titre text-lg font-semibold">✏️ Ta démarche</label>
+          <textarea
+            id="demarche"
+            rows={6}
+            readOnly={!!correction}
+            placeholder={"Écris tes étapes et tes calculs, par exemple :\n1) Il manque 1 800 − 645 = 1 155 $\n2) 1 155 ÷ 1,25 = …"}
+            value={demarche}
+            onChange={(e) => setDemarche(e.target.value)}
+            className={`${champ} h-auto min-h-40 py-3 text-lg leading-relaxed`}
+          />
+          <p className="text-sm font-semibold text-texte-doux">Tes parents verront ta démarche. Écris-la avant de donner ta réponse finale.</p>
+          <label htmlFor="reponse" className="mt-2 font-titre text-lg font-semibold">🎯 Ta réponse finale</label>
         </div>
       )}
 
@@ -273,7 +300,7 @@ function CarteQuestion({
 
       <div className="sticky bottom-0 mt-auto bg-fond/90 pb-2 pt-4 backdrop-blur">
         {correction ? (
-          <button type="button" autoFocus onClick={() => onValider(reponse)} className={`${boutonPrincipal} w-full`}>
+          <button type="button" autoFocus onClick={() => onValider(reponse, avecDemarche ? demarche : undefined)} className={`${boutonPrincipal} w-full`}>
             {derniere ? "Voir mon score et l'envoyer 🏁" : "Continuer →"}
           </button>
         ) : (
@@ -305,7 +332,12 @@ function Retroaction({ question, correction }: { question: Question; correction:
       {p < 1 && !ecrit && (
         <p className="mt-2 text-lg"><span className="font-bold">La bonne réponse : </span>{bonneReponse(question)}</p>
       )}
-      {!ecrit && <p className="mt-2"><span className="font-bold">Pourquoi ? </span>{question.explication}</p>}
+      {!ecrit && (
+        <p className="mt-2">
+          <span className="font-bold">{question.type === "saisie" && question.demarche ? "Solution complète : " : "Pourquoi ? "}</span>
+          {question.explication}
+        </p>
+      )}
       {ecrit && (
         <>
           <ul className="mt-2 flex flex-col gap-1.5">

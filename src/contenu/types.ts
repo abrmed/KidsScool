@@ -42,6 +42,8 @@ export type QuestionSaisie = Base & {
   acceptees: string[];
   /** « nombre » : clavier numérique et comparaison tolérante (virgule ou point). */
   format?: "texte" | "nombre";
+  /** L'élève doit écrire sa démarche avant sa réponse (situations-problèmes). */
+  demarche?: boolean;
 };
 
 /** Remettre des mots dans l'ordre pour former la phrase. */

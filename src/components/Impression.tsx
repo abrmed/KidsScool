@@ -112,6 +112,7 @@ function Espace({ q, i, graine }: { q: Question; i: number; graine: number }) {
         </ul>
       );
     case "saisie":
+      if (q.demarche) return <><p className="mt-1 text-sm font-semibold">Ma démarche :</p><Lignes n={7} /><p className="mt-2 font-semibold">Réponse finale : ______________</p></>;
       return q.enonce.length > 60 ? <><p className="mt-1 text-sm">Démarche :</p><Lignes n={3} /><p className="mt-2 font-semibold">Réponse : ______________</p></> : <p className="mt-1 font-semibold">Réponse : ______________</p>;
     case "ordre":
       return <><p className="mt-1">Mots : {melanger(creerHasard(graine + i), [...q.mots, ...(q.intrus ?? [])]).map((m) => `[ ${m} ]`).join("  ")}</p><Lignes n={2} /></>;
@@ -129,6 +130,9 @@ function Corrige({ q }: { q: Question }) {
         <p><strong>Phrase à dicter :</strong> {q.phrase}</p>
       ) : (
         <p><strong>{q.type === "redaction" ? "Réponse modèle" : "Réponse"} :</strong> {bonneReponse(q)}</p>
+      )}
+      {q.type === "saisie" && q.demarche && (
+        <p className="mt-1 text-sm"><strong>Solution complète :</strong></p>
       )}
       <p className="mt-1 text-sm">{q.explication}</p>
       {q.type === "redaction" && (

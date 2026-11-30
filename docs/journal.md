@@ -149,6 +149,11 @@
 - La fiche est préparée dès la correction de la dernière question ; le bouton « Voir mon score et l'envoyer » ouvre la fenêtre de partage du téléphone avec la fiche. Écran de fin : « ✅ Ta fiche est partie chez tes parents ! », ou bouton de secours si l'envoi a été annulé.
 - Testé : navigateur 37/37 (fenêtre de partage simulée).
 
+### Étape J : situations-problèmes avec démarche — ✅ 2026-11-30
+- Nouvelle unité « Situations-problèmes » (🏆, en premier en maths), 4 problèmes par leçon : collecte de fonds, peinture, gardiennage (N1) ; meilleur achat, rabais + TPS/TVQ, sortie en minibus (N2) ; mise en équation : billets, âges, jardin, gyms (N3) ; clôture circulaire, emballage, pizzas, patio (N4) ; moyenne pondérée, échelle + vitesse, deux dés, recette + achats (N5).
+- Zone « ✏️ Ta démarche » obligatoire, puis « 🎯 Ta réponse finale » ; « Solution complète » étape par étape après validation ; démarche visible dans l'Espace parents et sur les feuilles imprimées (7 lignes).
+- Testé : 145 000 questions, 0 problème ; navigateur 39/39.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Fermer les anciens services : supprimer le projet Supabase (il contient encore 2 comptes), révoquer le jeton.
 2. (fait) Mise en ligne sur GitHub Pages.

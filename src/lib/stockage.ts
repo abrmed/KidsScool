@@ -16,6 +16,8 @@ export type ReponseEleve = {
   points?: number;
   /** Commentaires automatiques (réponses rédigées, dictée). */
   commentaires?: Commentaire[];
+  /** Démarche écrite par l'élève (situations-problèmes). */
+  demarche?: string;
 };
 
 /** Révision d'un parent : notes ajustées, mot pour l'enfant, publication. */

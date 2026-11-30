@@ -1,6 +1,7 @@
 // Mathématiques — 2e secondaire (PFEQ). Questions générées : toujours nouvelles, réponses calculées.
 import { choisir, entier, melanger, nb, uniteGeneree } from "./outils";
 import { uniteProblemes } from "./problemes";
+import { uniteSituations } from "./situations";
 import type { Matiere, Niveau, Question } from "./types";
 
 const pgcd = (a: number, b: number): number => (b === 0 ? Math.abs(a) : pgcd(b, a % b));
@@ -220,8 +221,9 @@ export const maths: Matiere = {
   nom: "Mathématiques",
   icone: "🔢",
   couleur: "bleu",
-  slogan: "Problèmes, fractions, équations",
+  slogan: "Situations-problèmes, équations, géométrie",
   unites: [
+    uniteSituations,
     uniteProblemes,
     uniteGeneree({ id: "operations", titre: "Nombres et opérations", icone: "➕", description: "Entiers relatifs et priorité des opérations" }, operations),
     uniteGeneree({ id: "fractions", titre: "Fractions", icone: "🍕", description: "Simplifier, additionner, multiplier" }, fractions),
