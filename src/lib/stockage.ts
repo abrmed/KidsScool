@@ -1,7 +1,7 @@
 "use client";
 // Toutes les données restent dans le navigateur de l'appareil (aucun serveur, aucune base de données).
 import { useSyncExternalStore } from "react";
-import type { Commentaire, MatiereId, Niveau, Question } from "@/contenu/types";
+import type { Annotation, Commentaire, MatiereId, Niveau, Question } from "@/contenu/types";
 
 export type CodeProtege = { sel: string; empreinte: string };
 /** Un joueur. « code » : code secret de l'enfant (empreinte seulement, jamais le code lui-même). */
@@ -55,6 +55,8 @@ export type Resultat = {
   /** Fiche reçue d'un autre appareil (importée par un parent). */
   importee?: boolean;
   revue?: Revue;
+  /** Annotations de l'élève sur le texte de lecture (par identifiant de texte). */
+  annotations?: Record<string, Annotation>;
 };
 
 type Progression = Record<string, Partial<Record<Niveau, number>>>; // « matiere/unite » → niveau → meilleures étoiles

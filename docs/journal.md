@@ -154,6 +154,14 @@
 - Zone « ✏️ Ta démarche » obligatoire, puis « 🎯 Ta réponse finale » ; « Solution complète » étape par étape après validation ; démarche visible dans l'Espace parents et sur les feuilles imprimées (7 lignes).
 - Testé : 145 000 questions, 0 problème ; navigateur 39/39.
 
+### Étape K : catalogue de lecture, textes longs, annotation — ✅ 2026-11-30
+- Problème signalé : à l'impression, un seul texte par niveau, sans aperçu de son contenu.
+- Espace parents → Imprimer → Compréhension de texte / Roman : catalogue filtrable par niveau (résumé, genre, nombre de mots, ≈ pages, liste des exercices) ; la feuille contient toutes les questions du texte choisi + marge « Mes notes » et consignes d'annotation.
+- 4 nouveaux textes originaux : « Les aurores boréales » (N2, informatif), « La finale de robotique » (N3, récit), « Pourquoi les ados ont-ils tant de mal à se lever ? » (N4, explicatif, ≈ 2 pages), « La lettre de 1918 » (N5, récit historique, ≈ 2 pages) — 10 questions + 2 réponses écrites chacun.
+- Le nombre de mots est maintenant calculé automatiquement (les anciennes indications « environ N mots » étaient surestimées et ont été retirées).
+- Annotation dans l'application : bouton « 🖍️ Annoter le texte », surligneur (jaune important, vert personnages/indices, rose mots difficiles, gomme), « ✏️ Note » par paragraphe, consigne selon le niveau ; annotations gardées pendant toute la leçon, enregistrées avec le résultat et visibles dans l'Espace parents (et dans la fiche envoyée).
+- Testé : 145 000 questions, 0 problème ; navigateur 43/43.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Fermer les anciens services : supprimer le projet Supabase (il contient encore 2 comptes), révoquer le jeton.
 2. (fait) Mise en ligne sur GitHub Pages.

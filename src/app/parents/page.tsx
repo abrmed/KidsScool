@@ -223,7 +223,7 @@ function DetailResultat({ r, ouvertParDefaut = false }: { r: Resultat; ouvertPar
       <ol className="flex flex-col gap-3 border-t border-bordure p-4">
         {(() => {
           const t = trouverTexte(r.reponses.find((x) => x.question.texteId)?.question.texteId);
-          return t ? <li className="list-none"><BlocTexte texte={t} ouvert={false} /></li> : null;
+          return t ? <li className="list-none"><BlocTexte texte={t} ouvert={false} annotations={r.annotations?.[t.id]} /></li> : null;
         })()}
         {r.reponses.map((rep, i) => {
           const pts = ajustements[i] ?? pointsDe(rep);

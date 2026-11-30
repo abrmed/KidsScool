@@ -1,10 +1,27 @@
 // Lecture — compréhension de texte et roman. Tous les textes sont ORIGINAUX, écrits pour KidsSchool.
 // Parcours progressifs : textes courts (≈200 mots) jusqu'à des textes longs (≈750 mots).
 import { melanger } from "./outils";
-import { REDACTIONS } from "./redactions";
+import { COMPREHENSION_PLUS, REDACTIONS_PLUS } from "./lecture2";
+import { REDACTIONS as REDACTIONS_BASE } from "./redactions";
+
+const REDACTIONS = { ...REDACTIONS_BASE, ...REDACTIONS_PLUS };
 import type { Niveau, Question, Texte, Unite } from "./types";
 
 type Lecture = { niveau: Niveau; texte: Texte; questions: Question[] };
+
+/** Résumés des textes (catalogue d'impression des parents). */
+const RESUMES: Record<string, string> = {
+  tempete: "Un jour de tempête, Léa aide son voisin âgé à déneiger et découvre qu'il a été champion de hockey.",
+  castor: "Les talents de constructeur du castor, ses barrages, sa hutte et sa place dans l'histoire du Canada.",
+  carnet: "Samuel trouve un carnet de dessins dans la bibliothèque ; en le rendant à sa propriétaire, il se fait une amie.",
+  cellulaire: "L'auteur défend l'interdiction du cellulaire en classe avec trois arguments, puis répond aux objections.",
+  portage: "En canot avec sa tante, Rosalie apprend la patience et la prudence pendant une tempête sur le lac.",
+  "phare-1": "Émile arrive sur l'île aux Brumes et aperçoit une lumière mystérieuse dans le phare éteint de son grand-père.",
+  "phare-2": "Émile et Jade trouvent des indices au phare et croisent M. Lavoie, un pêcheur bourru.",
+  "phare-3": "Une clé disparue et une vieille photo mènent les cousins vers l'ancien apprenti de leur grand-père.",
+  "phare-4": "Une nuit de brume, les cousins découvrent le secret de M. Lavoie au sommet du phare.",
+  "phare-5": "Le phare se rallume pour les 80 ans de grand-maman ; Émile comprend qu'il ne faut pas juger trop vite.",
+};
 
 const c = (enonce: string, bonne: string, autres: string[], explication: string, consigne = "Choisis la bonne réponse"): Question =>
   ({ type: "choix", consigne, enonce, bonne, autres, explication });
@@ -34,7 +51,7 @@ function uniteLecture(infos: Omit<Unite, "produire">, lectures: Lecture[]): Unit
 const tempete: Texte = {
   id: "tempete",
   titre: "Jour de tempête",
-  genre: "Récit · environ 220 mots",
+  genre: "Récit",
   paragraphes: [
     "Ce matin-là, Léa a ouvert les rideaux et n'a rien vu… sauf du blanc. Pendant la nuit, la neige était tombée sans arrêt. À la radio, l'animateur a annoncé que toutes les écoles de la région étaient fermées. Léa a crié de joie et réveillé son petit frère.",
     "Après le déjeuner, elle a enfilé son habit de neige pour aller jouer dehors. C'est alors qu'elle a aperçu M. Gagnon, le voisin d'en face, qui essayait de déneiger son entrée avec une vieille pelle. Il s'arrêtait souvent pour reprendre son souffle.",
@@ -47,7 +64,7 @@ const tempete: Texte = {
 const castor: Texte = {
   id: "castor",
   titre: "Le castor, ingénieur de la forêt",
-  genre: "Texte informatif · environ 310 mots",
+  genre: "Texte informatif",
   paragraphes: [
     "Le castor est le plus gros rongeur d'Amérique du Nord. Un adulte peut peser plus de 25 kilogrammes, soit à peu près le poids d'un enfant de huit ans. On le reconnaît à sa queue large et plate, recouverte d'écailles, qui lui sert de gouvernail quand il nage.",
     "Ce qui rend le castor célèbre, ce sont ses talents de constructeur. Avec ses incisives orange, qui poussent toute sa vie, il abat des arbres entiers. Il utilise ensuite les branches, la boue et les pierres pour bâtir des barrages sur les ruisseaux. Le barrage fait monter le niveau de l'eau et crée un étang.",
@@ -60,7 +77,7 @@ const castor: Texte = {
 const carnet: Texte = {
   id: "carnet",
   titre: "Le carnet oublié",
-  genre: "Récit · environ 430 mots",
+  genre: "Récit",
   paragraphes: [
     "Samuel détestait la bibliothèque de l'école. Trop silencieuse, trop sérieuse. Pourtant, ce mardi-là, il s'y était réfugié pour éviter de croiser Maxime et sa bande, qui se moquaient de lui depuis le début de l'année.",
     "Il s'est assis à la table du fond, près de la fenêtre. C'est là qu'il l'a vu : un petit carnet noir, coincé entre le mur et la chaise. Sur la couverture, quelqu'un avait écrit au crayon : « Ne pas ouvrir. Sérieusement. »",
@@ -75,7 +92,7 @@ const carnet: Texte = {
 const cellulaire: Texte = {
   id: "cellulaire",
   titre: "Le cellulaire en classe : ami ou ennemi ?",
-  genre: "Texte argumentatif · environ 480 mots",
+  genre: "Texte argumentatif",
   paragraphes: [
     "Dans plusieurs écoles du Québec, le cellulaire est maintenant interdit en classe. Cette règle fait beaucoup réagir. Certains élèves la trouvent injuste, alors que plusieurs enseignants disent qu'elle leur facilite la vie. À mon avis, interdire le cellulaire pendant les cours est une bonne décision, à condition de bien l'expliquer aux jeunes.",
     "D'abord, le cellulaire nuit à la concentration. Une simple notification suffit pour détourner l'attention d'un élève pendant plusieurs minutes. Même posé sur le bureau, écran fermé, l'appareil attire le regard et donne envie de vérifier s'il y a du nouveau. Or, pour comprendre une notion difficile en mathématiques ou pour lire un long texte, il faut pouvoir se concentrer sans interruption.",
@@ -90,7 +107,7 @@ const cellulaire: Texte = {
 const portage: Texte = {
   id: "portage",
   titre: "Le dernier portage",
-  genre: "Récit · environ 720 mots",
+  genre: "Récit",
   paragraphes: [
     "Rosalie n'avait jamais aimé les surprises. Alors quand sa tante Anick lui avait annoncé, en juillet, qu'elles partiraient trois jours en canot dans le parc de la Mauricie, « sans cellulaire, sans réseau, juste nous deux et la forêt », Rosalie avait accepté du bout des lèvres. Elle aurait préféré passer l'été à la piscine avec ses amies.",
     "Les deux premiers jours lui avaient pourtant donné tort. Le lac était lisse comme un miroir, les huards lançaient leurs cris étranges au coucher du soleil, et le soir, autour du feu, Anick racontait des histoires de son enfance. Rosalie avait même appris à allumer un feu avec une seule allumette, ce dont elle n'était pas peu fière.",
@@ -322,16 +339,43 @@ const ROMAN: Lecture[] = [
   },
 ];
 
+const TOUTE_LA_COMPREHENSION: Lecture[] = [...COMPREHENSION, ...COMPREHENSION_PLUS];
+
 export const TEXTES: Record<string, Texte> = Object.fromEntries(
-  [...COMPREHENSION, ...ROMAN].map((l) => [l.texte.id, l.texte]),
+  [...TOUTE_LA_COMPREHENSION, ...ROMAN].map((l) => [l.texte.id, { ...l.texte, resume: l.texte.resume ?? RESUMES[l.texte.id] }]),
 );
+
+/** Catalogue de lecture (Espace parents → Imprimer) : chaque texte avec toutes ses questions. */
+export type FicheLecture = { uniteId: string; niveau: Niveau; texte: Texte; questions: Question[] };
+export const CATALOGUE_LECTURE: FicheLecture[] = [
+  ...TOUTE_LA_COMPREHENSION.map((l) => ({ ...l, uniteId: "comprehension" })),
+  ...ROMAN.map((l) => ({ ...l, uniteId: "roman" })),
+].map((l) => ({
+  uniteId: l.uniteId,
+  niveau: l.niveau,
+  texte: TEXTES[l.texte.id],
+  questions: [...l.questions, ...(REDACTIONS[l.texte.id] ?? [])].map((q) => ({ ...q, texteId: l.texte.id })),
+}));
+
+/** Nombre de mots et de pages (≈ 300 mots par page de roman scolaire). */
+export const compterMots = (t: Texte) => t.paragraphes.join(" ").split(/\s+/).filter(Boolean).length;
+export const pagesEstimees = (t: Texte) => Math.max(0.5, Math.round((compterMots(t) / 300) * 2) / 2);
 
 export const uniteComprehension = uniteLecture(
   { id: "comprehension", titre: "Compréhension de texte", icone: "📖", description: "Récits, textes informatifs et argumentatifs" },
-  COMPREHENSION,
+  TOUTE_LA_COMPREHENSION,
 );
 
 export const uniteRoman = uniteLecture(
   { id: "roman", titre: "Roman : Le secret du phare", icone: "🏝️", description: "Un mini-roman en 5 chapitres, un par niveau" },
   ROMAN,
 );
+
+/** Consignes d'annotation selon le niveau (application et feuilles imprimées). */
+export const CONSIGNES_ANNOTATION: Record<Niveau, string> = {
+  1: "Surligne en vert les personnages. Surligne en rose un mot que tu ne connais pas.",
+  2: "Surligne en jaune la phrase la plus importante de chaque paragraphe. En rose : les mots difficiles.",
+  3: "En jaune : l'idée importante de chaque paragraphe. En vert : les indices sur les personnages. Écris en marge un mot-clé par paragraphe.",
+  4: "En jaune : la thèse ou l'idée principale. En vert : les arguments, causes ou exemples. Note en marge le rôle de chaque paragraphe (cause, conséquence, solution…).",
+  5: "Annote comme un lecteur expert : indices (vert), passages importants (jaune), mots difficiles (rose) et, en marge, tes questions, émotions et hypothèses.",
+};

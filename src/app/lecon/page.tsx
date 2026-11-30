@@ -7,9 +7,9 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { BlocTexte } from "@/components/BlocTexte";
 import { Dictee } from "@/components/Dictee";
 import { Chargement, boutonPrincipal, boutonSecondaire, champ } from "@/components/ui";
-import { QUESTIONS_PAR_LECON, estNiveau, trouverTexte, trouverUnite } from "@/contenu";
+import { CONSIGNES_ANNOTATION, QUESTIONS_PAR_LECON, estNiveau, trouverTexte, trouverUnite } from "@/contenu";
 import { creerHasard, melanger } from "@/contenu/outils";
-import { NOMS_NIVEAUX, type Niveau, type Question } from "@/contenu/types";
+import { NOMS_NIVEAUX, type Annotation, type Niveau, type Question } from "@/contenu/types";
 import { afficherScore, bonneReponse, etoiles, evaluer } from "@/lib/correction";
 import { encoderFiche, lienFiche } from "@/lib/fiche";
 import { enregistrerResultat, nouvelId, useDonnees, type ReponseEleve, type Resultat } from "@/lib/stockage";
@@ -42,6 +42,7 @@ function Lecon() {
   const [resultat, setResultat] = useState<Resultat | null>(null);
   const [enregistree, setEnregistree] = useState(false);
   const [pret, setPret] = useState<{ resultat: Resultat; lien: string } | null>(null);
+  const [annotations, setAnnotations] = useState<Record<string, Annotation>>({});
   const [envoi, setEnvoi] = useState<"envoyee" | "annulee" | "impossible" | null>(null);
 
   useEffect(() => {
@@ -89,6 +90,7 @@ function Lecon() {
       score,
       total: nouvelles.length,
       reponses: nouvelles,
+      ...(Object.keys(annotations).length ? { annotations } : {}),
     };
   }
 
@@ -142,6 +144,9 @@ function Lecon() {
         onValider={repondre}
         onCorrige={index === questions.length - 1 ? preparerFiche : undefined}
         derniere={index === questions.length - 1}
+        annotations={question.texteId ? annotations[question.texteId] : undefined}
+        onAnnotations={(a) => question.texteId && setAnnotations((x) => ({ ...x, [question.texteId!]: a }))}
+        consigneAnnotation={CONSIGNES_ANNOTATION[niveau]}
       />
     </main>
   );
@@ -153,12 +158,18 @@ function CarteQuestion({
   onValider,
   onCorrige,
   derniere,
+  annotations,
+  onAnnotations,
+  consigneAnnotation,
 }: {
   question: Question;
   graine: number;
   onValider: (r: string, demarche?: string) => void;
   onCorrige?: (r: string, demarche?: string) => void;
   derniere: boolean;
+  annotations?: Annotation;
+  onAnnotations?: (a: Annotation) => void;
+  consigneAnnotation?: string;
 }) {
   const [valeur, setValeur] = useState("");
   const [demarche, setDemarche] = useState("");
@@ -183,7 +194,7 @@ function CarteQuestion({
 
   return (
     <section className="flex flex-1 animate-apparaitre flex-col gap-5">
-      {texte && <BlocTexte texte={texte} />}
+      {texte && <BlocTexte texte={texte} annotations={annotations} onAnnotations={onAnnotations} consigne={consigneAnnotation} />}
       <div>
         <p className="font-bold uppercase tracking-wide text-primaire">{question.consigne}</p>
         <h1 className={`mt-1 font-semibold leading-snug ${texte ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl"}`}>{question.enonce}</h1>

@@ -1,6 +1,8 @@
 import { anglais } from "./anglais";
 import { francais } from "./francais";
-import { TEXTES } from "./lecture";
+import { CATALOGUE_LECTURE, CONSIGNES_ANNOTATION, TEXTES, compterMots, pagesEstimees } from "./lecture";
+
+export { CATALOGUE_LECTURE, CONSIGNES_ANNOTATION, compterMots, pagesEstimees };
 import { maths } from "./maths";
 import type { Matiere, MatiereId, Niveau, Unite } from "./types";
 

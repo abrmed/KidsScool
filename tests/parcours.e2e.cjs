@@ -112,6 +112,18 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await p.goto(URL + "/matiere/?m=francais"); await p.waitForSelector("text=Compréhension de texte");
   await p.click('a[href*="u=comprehension&n=1"]'); await p.waitForSelector("text=Jour de tempête");
   ok(await p.isVisible("text=Ce matin-là, Léa a ouvert les rideaux"), "Lecture : le texte s'affiche avec la question");
+  // Annotation : surligner deux mots et écrire une note en marge
+  await p.click("text=Annoter le texte");
+  ok(await p.isVisible("text=Surligne en vert les personnages"), "Annotation : consigne adaptée au niveau");
+  await p.click('[role="radio"]:has-text("Personnages, indices")');
+  await p.locator("main button", { hasText: /^Léa$/ }).first().click();
+  await p.click('[role="radio"]:has-text("Important")');
+  await p.locator("main button", { hasText: /^fermées\.$/ }).first().click();
+  await p.locator("main button", { hasText: "✏️ Note" }).first().click();
+  await p.fill('[aria-label="Note du paragraphe 1"]', "Il neige beaucoup : pas d'école !");
+  await p.click("text=Terminer l'annotation");
+  ok(await p.isVisible("text=2 mots surlignés, 1 note"), "Annotation : mots surlignés et note enregistrés");
+  await capture(p, S, "s5f-annotation");
   for (let i = 0; i < 6; i++) { await repondreAuHasard(p); await valider(p); }
   ok(await p.locator("#redaction").count() === 1, "Lecture : une question à réponse rédigée apparaît");
   await capture(p, S, "s5c-redaction");
@@ -143,6 +155,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await p.locator("details", { hasText: "Compréhension de texte" }).first().locator("summary").first().click();
   const det = p.locator("details", { hasText: "Compréhension de texte" }).first();
   ok(/Réponse modèle/.test(await det.textContent()) && /Ta note/.test(await det.textContent()), "Espace parents : réponse modèle, commentaires et note ajustable");
+  ok(/2 mots surlignés, 1 note/.test(await det.textContent()), "Espace parents : les annotations de l'enfant sont visibles");
   await det.locator('[aria-label="Note de la question 7"] button', { hasText: "1" }).first().click();
   await det.locator("textarea").fill("Bravo pour tes efforts ! Relis le paragraphe 3.");
   await det.locator("button", { hasText: "Montrer à" }).click();
@@ -201,7 +214,13 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
 
   // 7c. Impression
   await p.click("text=🖨️ Imprimer"); await p.waitForSelector("text=Imprimer une feuille");
-  ok(await p.isVisible("text=Feuille d'exercices") && await p.isVisible("text=Jour de tempête"), "Impression : feuille de français prête (avec le texte)");
+  await p.click('button:has-text("Niveau 3")');
+  const cartes = await p.locator('[aria-label="Catalogue des textes"] li').count();
+  ok(cartes === 2, `Impression : catalogue du niveau 3 avec résumé et nombre de pages (${cartes} textes)`);
+  await p.click('button:has-text("Tous les niveaux")');
+  await p.locator('[aria-label="Catalogue des textes"] button', { hasText: "La lettre de 1918" }).click();
+  ok(await p.isVisible("text=Feuille d'exercices") && await p.isVisible("text=Mes notes"), "Impression : texte choisi avec marge d'annotation");
+  await capture(p, S, "s7e-catalogue");
   await p.emulateMedia({ media: "print" });
   await p.pdf({ path: S + "/feuille-francais.pdf", format: "Letter" }).catch(() => {});
   await p.emulateMedia({ media: "screen" });

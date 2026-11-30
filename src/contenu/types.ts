@@ -30,6 +30,8 @@ export type Texte = {
   titre: string;
   /** Ex. « Récit », « Texte informatif », « Roman · Chapitre 2 » */
   genre: string;
+  /** Résumé en une phrase (catalogue des parents). */
+  resume?: string;
   paragraphes: string[];
 };
 
@@ -85,3 +87,9 @@ export type Matiere = {
   slogan: string;
   unites: Unite[];
 };
+
+/** Couleurs de surligneur. */
+export type CouleurSurligneur = "jaune" | "vert" | "rose";
+
+/** Annotations d'un texte : mots surlignés (clé « paragraphe-mot ») et notes en marge par paragraphe. */
+export type Annotation = { surlignes: Record<string, CouleurSurligneur>; notes: Record<number, string> };
