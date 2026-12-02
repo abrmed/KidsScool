@@ -211,8 +211,13 @@
 - Le parent a supprimé les anciens comptes (Authentication → Users), les anciennes tables `familles` et `profils`, et les 2 lignes DÉMO de test. Reste : la table `depots`.
 - Vérifié : la boîte répond toujours ; l'ancienne table n'existe plus. Appareils de la famille reliés (liens renvoyés), envoi automatique confirmé par le parent.
 
+### Étape T : 4 nouveaux textes originaux — ✅ 2026-12-02
+- Choix du parent pour remplacer Alloprof : classiques libres, plus de textes originaux, livre lu à l'école (une étape à la fois ; commencé par les textes originaux).
+- `src/contenu/lecture4.ts` : « Biscuit, le chien qui ne voulait pas sortir » (Facile, récit, 479 mots), « Le sirop d'érable : de l'arbre à la table » (Intermédiaire, informatif, 750 mots), « Lettre ouverte : faut-il abolir les devoirs ? » (Difficile, argumentatif, 743 mots), « La radio de grand-papa Rosaire » (Difficile, nouvelle, 1 062 mots) — 10 questions + 2 réponses écrites chacun, dans le catalogue d'impression.
+- Testé : 145 000 questions, 0 problème ; navigateur 59/59.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.
-3. Lecture : alternative aux livres d'Alloprof à choisir (classiques du domaine public, « mon livre » ajouté par le parent, ou liens).
+3. Lecture (choix du parent) : (fait) textes originaux ; à faire : extraits de classiques libres de droits (accès réseau à Wikisource/Gutenberg à autoriser), « livre lu à l'école » (questionnaire à partir des photos d'un chapitre).
 4. Alléger les documents publics (retirer le contexte familial), si le parent est d'accord.

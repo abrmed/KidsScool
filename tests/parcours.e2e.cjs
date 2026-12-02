@@ -288,7 +288,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await p.click("text=🖨️ Imprimer"); await p.waitForSelector("text=Imprimer une feuille");
   await p.click('[aria-label="Filtrer par niveau"] button:has-text("Intermédiaire")');
   const cartes = await p.locator('[aria-label="Catalogue des textes"] li').count();
-  ok(cartes === 3, `Impression : catalogue du niveau Intermédiaire avec résumé et nombre de pages (${cartes} textes)`);
+  ok(cartes === 4, `Impression : catalogue du niveau Intermédiaire avec résumé et nombre de pages (${cartes} textes)`);
   await p.click('button:has-text("Tous les niveaux")');
   await p.locator('[aria-label="Catalogue des textes"] button', { hasText: "La lettre de 1918" }).click();
   ok(await p.isVisible("text=Feuille d'exercices") && await p.isVisible("text=Mes notes"), "Impression : texte choisi avec marge d'annotation");

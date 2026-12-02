@@ -3,9 +3,10 @@
 import { melanger } from "./outils";
 import { COMPREHENSION_PLUS, REDACTIONS_PLUS } from "./lecture2";
 import { COMPREHENSION_LONGS, REDACTIONS_LONGS } from "./lecture3";
+import { COMPREHENSION_NOUVEAUX, REDACTIONS_NOUVEAUX } from "./lecture4";
 import { REDACTIONS as REDACTIONS_BASE } from "./redactions";
 
-const REDACTIONS = { ...REDACTIONS_BASE, ...REDACTIONS_PLUS, ...REDACTIONS_LONGS };
+const REDACTIONS = { ...REDACTIONS_BASE, ...REDACTIONS_PLUS, ...REDACTIONS_LONGS, ...REDACTIONS_NOUVEAUX };
 import type { Niveau, Question, Texte, Unite } from "./types";
 
 type Lecture = { niveau: Niveau; texte: Texte; questions: Question[] };
@@ -340,7 +341,7 @@ const ROMAN: Lecture[] = [
   },
 ];
 
-const TOUTE_LA_COMPREHENSION: Lecture[] = [...COMPREHENSION, ...COMPREHENSION_PLUS, ...COMPREHENSION_LONGS];
+const TOUTE_LA_COMPREHENSION: Lecture[] = [...COMPREHENSION, ...COMPREHENSION_PLUS, ...COMPREHENSION_LONGS, ...COMPREHENSION_NOUVEAUX];
 
 export const TEXTES: Record<string, Texte> = Object.fromEntries(
   [...TOUTE_LA_COMPREHENSION, ...ROMAN].map((l) => [l.texte.id, { ...l.texte, resume: l.texte.resume ?? RESUMES[l.texte.id] }]),
