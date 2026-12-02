@@ -76,7 +76,7 @@ export default function AccueilEleve() {
           {MATIERES.map((m, i) => {
             const max = m.unites.length * NIVEAUX.length * 3;
             const gagnees = m.unites.reduce(
-              (t, u) => t + Object.values(progression[`${m.id}/${u.id}`] ?? {}).reduce((a, b) => a + (b ?? 0), 0),
+              (t, u) => t + NIVEAUX.reduce((a, n) => a + (progression[`${m.id}/${u.id}`]?.[n] ?? 0), 0),
               0,
             );
             return (

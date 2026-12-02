@@ -2,15 +2,16 @@
 
 export type MatiereId = "anglais" | "francais" | "maths";
 
-/** 1 Débutant · 2 Facile · 3 Intermédiaire · 4 Avancé · 5 Défi */
+/** Niveaux de contenu 1 à 5. L'élève voit 3 niveaux (2 Facile · 3 Intermédiaire · 4 Difficile, qui mélange les contenus 4 et 5).
+ *  1 (ancien « Débutant ») et 5 restent pour le contenu et les anciens résultats. */
 export type Niveau = 1 | 2 | 3 | 4 | 5;
 
 export const NOMS_NIVEAUX: Record<Niveau, string> = {
   1: "Débutant",
   2: "Facile",
   3: "Intermédiaire",
-  4: "Avancé",
-  5: "Défi",
+  4: "Difficile",
+  5: "Difficile",
 };
 
 type Base = {

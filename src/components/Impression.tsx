@@ -1,7 +1,7 @@
 "use client";
 // Feuilles d'exercices à imprimer (feuille élève + corrigé), dans l'Espace parents.
 import { useState } from "react";
-import { CATALOGUE_LECTURE, CONSIGNES_ANNOTATION, MATIERES, NIVEAUX, QUESTIONS_PAR_LECON, compterMots, pagesEstimees, trouverTexte } from "@/contenu";
+import { CATALOGUE_LECTURE, CONSIGNES_ANNOTATION, MATIERES, NIVEAUX, QUESTIONS_PAR_LECON, niveauAffiche, niveauContenu, compterMots, pagesEstimees, trouverTexte } from "@/contenu";
 import { creerHasard, melanger } from "@/contenu/outils";
 import { NOMS_NIVEAUX, type Niveau, type Question } from "@/contenu/types";
 import { bonneReponse } from "@/lib/correction";
@@ -36,7 +36,7 @@ export function Impression() {
   const matiere = MATIERES.find((m) => m.id === matiereId)!;
   const [uniteId, setUniteId] = useState(matiere.unites[0].id);
   const unite = matiere.unites.find((u) => u.id === uniteId) ?? matiere.unites[0];
-  const [niveau, setNiveau] = useState<Niveau>(1);
+  const [niveau, setNiveau] = useState<Niveau>(2);
   const [graine, setGraine] = useState(() => Date.now());
   const [corrige, setCorrige] = useState(false);
   const [texteChoisi, setTexteChoisi] = useState<string | null>(null);
@@ -44,11 +44,11 @@ export function Impression() {
   const [marge, setMarge] = useState(true);
 
   const estLecture = UNITES_LECTURE.includes(unite.id);
-  const catalogue = CATALOGUE_LECTURE.filter((f) => f.uniteId === unite.id && (filtreNiveau === 0 || f.niveau === filtreNiveau));
+  const catalogue = CATALOGUE_LECTURE.filter((f) => f.uniteId === unite.id && (filtreNiveau === 0 || niveauAffiche(f.niveau) === filtreNiveau));
   const fiche = estLecture ? CATALOGUE_LECTURE.find((f) => f.texte.id === texteChoisi && f.uniteId === unite.id) : undefined;
 
   // Lecture : toutes les questions du texte choisi. Autres unités : questions tirées (même graine = même feuille et corrigé).
-  const questions = fiche ? fiche.questions : estLecture ? [] : unite.produire(niveau, unite.nombreQuestions ?? QUESTIONS_PAR_LECON, creerHasard(graine));
+  const questions = fiche ? fiche.questions : estLecture ? [] : (() => { const h = creerHasard(graine); return unite.produire(niveauContenu(niveau, unite.id, h), unite.nombreQuestions ?? QUESTIONS_PAR_LECON, h); })();
   const niveauFeuille = fiche ? fiche.niveau : niveau;
   const texte = fiche ? fiche.texte : trouverTexte(questions.find((q) => q.texteId)?.texteId);
   const dictee = questions.some((q) => q.type === "dictee");
@@ -79,7 +79,7 @@ export function Impression() {
           {!estLecture && (
             <label className="flex flex-col gap-1 text-sm font-bold">Niveau
               <select className={selecteur} value={niveau} onChange={(e) => setNiveau(Number(e.target.value) as Niveau)}>
-                {NIVEAUX.map((n) => <option key={n} value={n}>{n} · {NOMS_NIVEAUX[n]}</option>)}
+                {NIVEAUX.map((n) => <option key={n} value={n}>{NOMS_NIVEAUX[n]}</option>)}
               </select>
             </label>
           )}
@@ -91,7 +91,7 @@ export function Impression() {
               {([0, ...NIVEAUX] as (Niveau | 0)[]).map((n) => (
                 <button key={n} type="button" aria-pressed={filtreNiveau === n} onClick={() => setFiltreNiveau(n)}
                   className={`rounded-full px-3 py-1.5 text-sm font-bold ${filtreNiveau === n ? "bg-texte text-fond" : "bg-fond ring-1 ring-bordure"}`}>
-                  {n === 0 ? "Tous les niveaux" : `Niveau ${n}`}
+                  {n === 0 ? "Tous les niveaux" : NOMS_NIVEAUX[n]}
                 </button>
               ))}
             </div>
@@ -101,7 +101,7 @@ export function Impression() {
                   <button type="button" onClick={() => setTexteChoisi(f.texte.id)} aria-pressed={texteChoisi === f.texte.id}
                     className={`flex h-full w-full flex-col gap-1.5 rounded-2xl p-4 text-left ring-2 transition ${texteChoisi === f.texte.id ? "bg-primaire-doux ring-primaire" : "bg-fond ring-bordure hover:ring-primaire"}`}>
                     <span className="flex flex-wrap items-center gap-2 text-xs font-bold">
-                      <span className="rounded-full bg-primaire px-2 py-0.5 text-white dark:text-fond">Niveau {f.niveau} · {NOMS_NIVEAUX[f.niveau]}</span>
+                      <span className="rounded-full bg-primaire px-2 py-0.5 text-white dark:text-fond">{NOMS_NIVEAUX[niveauAffiche(f.niveau)]}</span>
                       <span className="rounded-full bg-surface px-2 py-0.5 ring-1 ring-bordure">{f.texte.genre.split("·")[0].trim()}</span>
                       <span className="rounded-full bg-surface px-2 py-0.5 ring-1 ring-bordure">{compterMots(f.texte)} mots · {pages(pagesEstimees(f.texte))}</span>
                     </span>
@@ -141,7 +141,7 @@ export function Impression() {
           <header className="border-b-2 border-black pb-3">
             <p className="text-sm font-bold uppercase tracking-wide">KidsSchool · {corrige ? "Corrigé (parents)" : "Feuille d'exercices"}</p>
             <h3 className="mt-1 text-2xl font-bold text-black">{matiere.nom} — {unite.titre}</h3>
-            <p className="font-semibold">Niveau {niveauFeuille} · {NOMS_NIVEAUX[niveauFeuille]}</p>
+            <p className="font-semibold">Niveau : {NOMS_NIVEAUX[niveauAffiche(niveauFeuille)]}</p>
             {!corrige && <p className="mt-3 flex flex-wrap gap-x-8 gap-y-2 font-semibold"><span>Nom : ____________________</span><span>Date : ______________</span><span>Score : ____ / {questions.length}</span></p>}
           </header>
 

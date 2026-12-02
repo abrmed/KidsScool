@@ -177,6 +177,12 @@
 - Côté enfant : section « 📚 Mes révisions » (seulement les matières qui lui sont assignées), fiche de révision, examen avec correction immédiate, score et fiche envoyée aux parents comme les autres modules.
 - Testé : 145 000 questions, 0 problème ; navigateur 51/51.
 
+### Étape N : 3 niveaux — ✅ 2026-12-02
+- Chemin de chaque unité : Facile → Intermédiaire → Difficile (plus de Débutant), noms sans numéro ; impression et Espace parents suivent les mêmes noms.
+- Difficile mélange les anciens contenus Avancé et Défi ; Défi concentration dès Intermédiaire, Défi mémoire au niveau Difficile.
+- La progression déjà faite aux niveaux Facile et Intermédiaire est gardée ; les étoiles des anciens niveaux Débutant et Défi ne comptent plus.
+- Testé : 145 000 questions (5 niveaux de contenu), 0 problème ; navigateur 51/51.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Fermer les anciens services : supprimer le projet Supabase (il contient encore 2 comptes), révoquer le jeton.
 2. (fait) Mise en ligne sur GitHub Pages.

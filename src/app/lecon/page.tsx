@@ -7,7 +7,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { BlocTexte } from "@/components/BlocTexte";
 import { Dictee } from "@/components/Dictee";
 import { Chargement, boutonPrincipal, boutonSecondaire, champ } from "@/components/ui";
-import { CONSIGNES_ANNOTATION, QUESTIONS_PAR_LECON, compterMots, estNiveau, trouverTexte, trouverUnite } from "@/contenu";
+import { CONSIGNES_ANNOTATION, QUESTIONS_PAR_LECON, compterMots, estNiveau, trouverTexte, trouverUnite, niveauContenu } from "@/contenu";
 import { creerHasard, melanger } from "@/contenu/outils";
 import { NOMS_NIVEAUX, type Annotation, type Niveau, type Question } from "@/contenu/types";
 import { afficherScore, bonneReponse, etoiles, evaluer } from "@/lib/correction";
@@ -40,10 +40,12 @@ function Lecon() {
   // Questions tirées une seule fois au début de la leçon.
   const [graine] = useState(() => Date.now());
   const [debut] = useState(() => Date.now());
-  const questions = useMemo(
-    () => (trouve && niveau ? trouve.unite.produire(niveau, trouve.unite.nombreQuestions ?? QUESTIONS_PAR_LECON, creerHasard(graine)) : []),
-    [trouve, niveau, graine],
-  );
+  const questions = useMemo(() => {
+    if (!trouve || !niveau) return [];
+    const hasard = creerHasard(graine);
+    const contenu = enRevision ? niveau : niveauContenu(niveau, trouve.unite.id, hasard);
+    return trouve.unite.produire(contenu, trouve.unite.nombreQuestions ?? QUESTIONS_PAR_LECON, hasard);
+  }, [trouve, niveau, graine, enRevision]);
   const [reponses, setReponses] = useState<ReponseEleve[]>([]);
   const [resultat, setResultat] = useState<Resultat | null>(null);
   const [enregistree, setEnregistree] = useState(false);
@@ -156,7 +158,7 @@ function Lecon() {
       </div>
 
       <p className="text-sm font-bold text-texte-doux">
-        {matiere.icone} {enRevision ? `Révision · ${matiere.nom} · ${unite.titre}` : `${unite.titre} · Niveau ${niveau} (${NOMS_NIVEAUX[niveau]})`}
+        {matiere.icone} {enRevision ? `Révision · ${matiere.nom} · ${unite.titre}` : `${unite.titre} · ${NOMS_NIVEAUX[niveau]}`}
       </p>
 
       {/* La clé force un nouvel affichage (et l'animation) à chaque question. */}
@@ -398,7 +400,7 @@ function PhaseLecture({
         </div>
       </section>
       <BlocTexte texte={texte} annotations={annotations} onAnnotations={onAnnotations} consigne={CONSIGNES_ANNOTATION[niveau]} pleineHauteur />
-      {niveau >= 5 && (
+      {niveau >= 4 && (
         <label className="flex items-start gap-3 rounded-2xl bg-amber-100 p-4 font-semibold text-amber-950 dark:bg-amber-950 dark:text-amber-50">
           <input type="checkbox" className="mt-1 h-5 w-5" checked={defiMemoire} onChange={(e) => setDefiMemoire(e.target.checked)} />
           <span>⭐ <strong>Défi mémoire</strong> : je réponds aux questions sans revoir le texte (+15 points bonus).</span>
@@ -462,7 +464,7 @@ const MESSAGES = [
 ];
 
 const texteFiche = (r: Resultat) =>
-  `${r.prenom} a terminé « ${r.uniteTitre} » (niveau ${r.niveau}) en ${r.matiereNom} : ${afficherScore(r.score)}/${r.total}. Fiche pour les parents :`;
+  `${r.prenom} a terminé « ${r.uniteTitre} » (niveau ${NOMS_NIVEAUX[r.niveau]}) en ${r.matiereNom} : ${afficherScore(r.score)}/${r.total}. Fiche pour les parents :`;
 
 function EcranFin({ resultat, retour, envoi }: { resultat: Resultat; retour: string; envoi: "envoyee" | "annulee" | "impossible" | null }) {
   const nb = etoiles(resultat.score, resultat.total);

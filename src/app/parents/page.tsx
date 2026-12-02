@@ -216,7 +216,7 @@ function DetailResultat({ r, ouvertParDefaut = false }: { r: Resultat; ouvertPar
         <span className="min-w-0 flex-1">
           <span className="block font-titre text-lg font-semibold">{r.prenom} · {r.matiereNom}</span>
           <span className="block text-sm font-semibold text-texte-doux">
-            {r.uniteTitre} · Niveau {r.niveau} ({NOMS_NIVEAUX[r.niveau]}) · {dateHeure(r.fin)} · {duree(r.fin - r.debut)}
+            {r.uniteTitre} · Niveau {NOMS_NIVEAUX[r.niveau]} · {dateHeure(r.fin)} · {duree(r.fin - r.debut)}
             {r.importee ? " · 📨 fiche reçue" : ""}
             {commentable ? (r.revue?.publieeLe ? " · 👀 commentaires montrés" : " · ✍️ à réviser") : ""}
             {r.tempsLecture ? ` · ⏱️ lecture : ${duree(r.tempsLecture)}` : ""}

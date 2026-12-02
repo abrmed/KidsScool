@@ -1,7 +1,7 @@
 // Vérifie toutes les unités et tous les niveaux : nombre de questions, doublons,
 // bonnes réponses acceptées par le correcteur, textes sans « NaN » ni « undefined ».
 // Usage : npx tsx scripts/verifier-contenu.ts
-import { MATIERES, NIVEAUX, QUESTIONS_PAR_LECON, trouverTexte } from "../src/contenu";
+import { MATIERES, NIVEAUX_CONTENU as NIVEAUX, QUESTIONS_PAR_LECON, trouverTexte } from "../src/contenu";
 import { creerHasard } from "../src/contenu/outils";
 import { bonneReponse, estCorrecte, evaluer } from "../src/lib/correction";
 import type { QuestionDictee, QuestionRedaction } from "../src/contenu/types";

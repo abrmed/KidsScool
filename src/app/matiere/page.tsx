@@ -1,5 +1,5 @@
 "use client";
-// Chemin d'apprentissage d'une matière (style Duolingo) : unités et 5 niveaux à débloquer.
+// Chemin d'apprentissage d'une matière (style Duolingo) : unités et 3 niveaux à débloquer.
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
@@ -67,7 +67,7 @@ function Chemin() {
             <ol className="flex flex-col items-center gap-5 py-6">
               {NIVEAUX.map((n, i) => {
                 const fait = etoiles[n] !== undefined;
-                const ouvert = n === 1 || etoiles[(n - 1) as typeof n] !== undefined;
+                const ouvert = i === 0 || etoiles[NIVEAUX[i - 1]] !== undefined;
                 const nbEtoiles = etoiles[n] ?? 0;
                 const contenu = (
                   <>
@@ -75,7 +75,7 @@ function Chemin() {
                       {!ouvert ? "🔒" : nbEtoiles === 3 ? "👑" : fait ? "✓" : "★"}
                     </span>
                     <span className="mt-1 text-center text-sm font-bold">
-                      Niveau {n} · {NOMS_NIVEAUX[n]}
+                      {NOMS_NIVEAUX[n]}
                     </span>
                     <span aria-label={`${nbEtoiles} étoile(s) sur 3`} className="text-lg leading-none">
                       {[1, 2, 3].map((k) => (k <= nbEtoiles ? "⭐" : "☆")).join("")}

@@ -74,11 +74,11 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   // 2b. Nouvelles unités
   await p.goto(URL + "/matiere/?m=anglais"); await p.waitForSelector("text=Irregular verbs");
   ok(true, "Anglais : unité « Irregular verbs » présente");
-  await p.click('a[href*="u=irregular&n=1"]'); await p.waitForSelector("text=1/8");
+  await p.click('a[href*="u=irregular&n=2"]'); await p.waitForSelector("text=1/8");
   await capture(p, S, "s3b-irreguliers");
   await p.goto(URL + "/matiere/?m=maths"); await p.waitForSelector("text=Résolution de problèmes");
   ok(true, "Maths : unité « Résolution de problèmes » présente");
-  await p.click('a[href*="u=situations&n=1"]'); await p.waitForSelector("text=Ta démarche");
+  await p.click('a[href*="u=situations&n=2"]'); await p.waitForSelector("text=Ta démarche");
   ok(await p.locator("button", { hasText: /^Valider$/ }).isDisabled(), "Situation-problème : impossible de valider sans démarche");
   await p.fill("#demarche", "1) Il manque 1 155 $.\n2) 1 155 ÷ 1,25 = 924");
   await p.fill("#reponse", "924");
@@ -89,9 +89,9 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
 
   // 3. Chemin + leçon de maths
   await p.click("text=Mathématiques"); await p.waitForSelector("text=Nombres et opérations");
-  ok(await p.locator('a[href*="u=operations&n=1"]').count() === 1, "Chemin : niveau 1 ouvert");
-  ok(await p.locator('a[href*="u=operations&n=2"]').count() === 0, "Chemin : niveau 2 verrouillé au départ");
-  await p.click('a[href*="u=operations&n=1"]'); await p.waitForSelector("text=1/8");
+  ok(await p.locator('a[href*="u=operations&n=2"]').count() === 1 && await p.locator('a[href*="n=1"]').count() === 0 && await p.isVisible("text=Facile"), "Chemin : 3 niveaux, « Facile » ouvert (plus de Débutant)");
+  ok(await p.locator('a[href*="u=operations&n=3"]').count() === 0, "Chemin : « Intermédiaire » verrouillé au départ");
+  await p.click('a[href*="u=operations&n=2"]'); await p.waitForSelector("text=1/8");
   let explications = 0;
   for (let i = 0; i < 8; i++) {
     await repondreAuHasard(p);
@@ -108,19 +108,19 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(/\d(,5)?\/8/.test(fin), "Fin de leçon : le score s'affiche");
   ok(explications === 8, "Correction immédiate : chaque réponse est validée avec une explication (8/8)");
   await p.click("text=Mon chemin"); await p.waitForSelector("text=Nombres et opérations");
-  ok(await p.locator('a[href*="u=operations&n=2"]').count() === 1, "Chemin : niveau 2 débloqué après la leçon");
+  ok(await p.locator('a[href*="u=operations&n=3"]').count() === 1 && await p.isVisible("text=Difficile"), "Chemin : « Intermédiaire » débloqué après la leçon");
 
   // 4. Lecture : texte affiché + réponses rédigées
   await p.goto(URL + "/matiere/?m=francais"); await p.waitForSelector("text=Compréhension de texte");
-  await p.click('a[href*="u=comprehension&n=1"]'); await p.waitForSelector("text=Jour de tempête");
-  ok(await p.isVisible("text=Ce matin-là, Léa a ouvert les rideaux"), "Lecture : le texte s'affiche avec la question");
+  await p.click('a[href*="u=comprehension&n=2"]'); await p.waitForSelector('[aria-label^="Texte :"]');
+  ok(await p.locator('[aria-label^="Texte :"] p').count() > 2, "Lecture : le texte s'affiche avec la question");
   // Annotation : surligner deux mots et écrire une note en marge
   await p.click("text=Annoter le texte");
-  ok(await p.isVisible("text=Surligne en vert les personnages"), "Annotation : consigne adaptée au niveau");
+  ok(await p.isVisible("text=Surligne en jaune la phrase la plus importante"), "Annotation : consigne adaptée au niveau");
   await p.click('[role="radio"]:has-text("Personnages, indices")');
-  await p.locator("main button", { hasText: /^Léa$/ }).first().click();
+  await p.locator('[aria-label^="Texte :"] p button').nth(0).click();
   await p.click('[role="radio"]:has-text("Important")');
-  await p.locator("main button", { hasText: /^fermées\.$/ }).first().click();
+  await p.locator('[aria-label^="Texte :"] p button').nth(4).click();
   await p.locator("main button", { hasText: "✏️ Note" }).first().click();
   await p.fill('[aria-label="Note du paragraphe 1"]', "Il neige beaucoup : pas d'école !");
   await p.click("text=Terminer l'annotation");
@@ -139,8 +139,8 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await p.waitForSelector("text=Lien copié");
   const lienLecture = await p.evaluate(() => navigator.clipboard.readText());
 
-  // 4b. Défi concentration (niveau 5) : lecture d'abord, puis questions sans le texte (défi mémoire)
-  await p.goto(URL + "/lecon/?m=francais&u=comprehension&n=5"); await p.waitForSelector("text=Défi concentration");
+  // 4b. Défi concentration (niveau Difficile) : lecture d'abord, puis questions sans le texte (défi mémoire)
+  await p.goto(URL + "/lecon/?m=francais&u=comprehension&n=4"); await p.waitForSelector("text=Défi concentration");
   ok(await p.isVisible("text=Temps conseillé") && await p.isVisible("text=J'ai fini de lire"), "Défi concentration : phase de lecture avec chronomètre");
   await capture(p, S, "s5g-defi-lecture");
   await p.click("text=Défi mémoire"); await p.click("text=J'ai fini de lire");
@@ -150,7 +150,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(await p.isVisible("text=dont 15 pour le défi mémoire"), "Défi mémoire : points bonus à la fin");
 
   // 5. Dictée
-  await p.goto(URL + "/lecon/?m=francais&u=dictee&n=1"); await p.waitForSelector("text=Écoute et écris la phrase");
+  await p.goto(URL + "/lecon/?m=francais&u=dictee&n=2"); await p.waitForSelector("text=Écoute et écris la phrase");
   ok(await p.isVisible("text=Écouter") && await p.isVisible("text=Lentement"), "Dictée : boutons d'écoute présents");
   await p.click("text=Un parent lit la phrase"); await p.fill('[aria-label="Code parent"]', "2468"); await p.click("form >> text=OK");
   ok(await p.isVisible("text=Phrase à lire (pour le parent)"), "Dictée : un parent peut afficher la phrase avec son code");
@@ -164,7 +164,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(await p.isVisible("text=Code incorrect"), "Espace parents : mauvais code refusé");
   await p.fill("#code", "2468"); await p.click("text=Ouvrir");
   await p.waitForSelector("text=Corrections détaillées");
-  const det = p.locator("details", { hasText: "Compréhension de texte · Niveau 1" }).first();
+  const det = p.locator("details", { hasText: "Compréhension de texte · Niveau Facile" }).first();
   await det.locator("summary").first().click();
   ok(/Réponse modèle/.test(await det.textContent()) && /Ta note/.test(await det.textContent()), "Espace parents : réponse modèle, commentaires et note ajustable");
   ok(/2 mots surlignés, 1 note/.test(await det.textContent()), "Espace parents : les annotations de l'enfant sont visibles");
@@ -195,7 +195,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await pe.goto(URL + "/"); await pe.waitForSelector("text=Qui joue ?");
   ok(await pe.locator("text=Démo Élève 2").count() === 1, "Appareil de l'enfant : « Qui joue ? » affiche son profil");
   await pe.click("text=Démo Élève 2"); await pe.fill("#code-secret", "9753"); await pe.click("text=Entrer"); await pe.waitForSelector("text=Mes matières");
-  await pe.goto(URL + "/lecon/?m=maths&u=operations&n=1"); await pe.waitForSelector("text=1/8");
+  await pe.goto(URL + "/lecon/?m=maths&u=operations&n=2"); await pe.waitForSelector("text=1/8");
   await faireLecon(pe, 8);
   const partages = await pe.evaluate(() => window.__partages);
   ok(partages.length === 1 && partages[0].url.includes("/parents/#fiche="), "Fin de module : la fenêtre d'envoi de la fiche s'ouvre automatiquement");
@@ -226,9 +226,9 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
 
   // 7c. Impression
   await p.click("text=🖨️ Imprimer"); await p.waitForSelector("text=Imprimer une feuille");
-  await p.click('button:has-text("Niveau 3")');
+  await p.click('[aria-label="Filtrer par niveau"] button:has-text("Intermédiaire")');
   const cartes = await p.locator('[aria-label="Catalogue des textes"] li').count();
-  ok(cartes === 3, `Impression : catalogue du niveau 3 avec résumé et nombre de pages (${cartes} textes)`);
+  ok(cartes === 3, `Impression : catalogue du niveau Intermédiaire avec résumé et nombre de pages (${cartes} textes)`);
   await p.click('button:has-text("Tous les niveaux")');
   await p.locator('[aria-label="Catalogue des textes"] button', { hasText: "La lettre de 1918" }).click();
   ok(await p.isVisible("text=Feuille d'exercices") && await p.isVisible("text=Mes notes"), "Impression : texte choisi avec marge d'annotation");

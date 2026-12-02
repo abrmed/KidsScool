@@ -7,7 +7,19 @@ import { maths } from "./maths";
 import type { Matiere, MatiereId, Niveau, Unite } from "./types";
 
 export const MATIERES: Matiere[] = [anglais, francais, maths];
-export const NIVEAUX: Niveau[] = [1, 2, 3, 4, 5];
+/** Niveaux proposés à l'élève (décision du 2026-12-02) : Facile, Intermédiaire, Difficile. */
+export const NIVEAUX: Niveau[] = [2, 3, 4];
+/** Tous les niveaux de contenu (vérification). */
+export const NIVEAUX_CONTENU: Niveau[] = [1, 2, 3, 4, 5];
+
+/** Contenu utilisé pour un niveau choisi : « Difficile » tire au hasard le contenu 4 ou 5 ; le roman garde son chapitre 1 au niveau Facile. */
+export function niveauContenu(niveau: Niveau, uniteId: string, hasard: () => number): Niveau {
+  if (niveau >= 4) return hasard() < 0.5 ? 4 : 5;
+  if (niveau <= 2 && uniteId === "roman") return hasard() < 0.5 ? 1 : 2;
+  return niveau;
+}
+/** Niveau montré pour un contenu (catalogue d'impression). */
+export const niveauAffiche = (n: Niveau): Niveau => (n <= 2 ? 2 : n === 3 ? 3 : 4);
 export const QUESTIONS_PAR_LECON = 8;
 
 export const trouverMatiere = (id: string | null) => MATIERES.find((m) => m.id === id) ?? null;
