@@ -1,6 +1,7 @@
 // Dictées — phrases originales lues à voix haute. Les « conseils » expliquent les mots difficiles
 // (ils apparaissent dans la correction si l'élève se trompe sur ce mot).
-import { uniteBanque } from "./outils";
+import { questionDictee } from "./gen-francais";
+import { uniteMixte } from "./outils";
 import type { Niveau, QuestionBanque } from "./types";
 
 const d = (niveau: Niveau, phrase: string, conseils: Record<string, string> = {}): QuestionBanque => ({
@@ -52,6 +53,6 @@ const PHRASES: QuestionBanque[] = [
 ];
 
 export const uniteDictee = {
-  ...uniteBanque({ id: "dictee", titre: "Dictée", icone: "🎧", description: "Écoute une phrase et écris-la sans faute" }, PHRASES),
+  ...uniteMixte({ id: "dictee", titre: "Dictée", icone: "🎧", description: "Écoute une phrase et écris-la sans faute" }, PHRASES, questionDictee),
   nombreQuestions: 5,
 };

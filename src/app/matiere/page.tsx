@@ -177,7 +177,7 @@ function Parcours({ matiere, d, profilId }: { matiere: Matiere; d: Donnees; prof
         <span aria-hidden className="absolute -right-1 -top-2 text-6xl opacity-90">🧭</span>
         <h2 id="titre-parcours" className="text-2xl font-semibold">Mon parcours</h2>
         <p className="text-sm font-semibold opacity-90">
-          Un parcours sans fin. Chaque étape contient une lecture, une dictée, des homophones, de la conjugaison, des accords et du vocabulaire. Plus tu as de points, plus ça devient difficile !
+          Un parcours sans fin. {matiere.parcours?.description} Plus tu as de points, plus ça devient difficile !
         </p>
       </div>
       <div className="rounded-3xl bg-surface p-4 shadow-md ring-2 ring-primaire">

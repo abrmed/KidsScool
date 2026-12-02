@@ -1,7 +1,8 @@
 // Anglais langue seconde — 2e secondaire. Questions originales écrites pour KidsSchool.
 // Les consignes sont en anglais (immersion) ; les explications pour les parents sont en français.
 import { uniteIrreguliers } from "./irreguliers";
-import { uniteBanque } from "./outils";
+import { questionPasse, questionPhrase, questionPresent, questionVocabulaire } from "./gen-anglais";
+import { uniteMixte } from "./outils";
 import type { Matiere, QuestionBanque } from "./types";
 
 type N = QuestionBanque["niveau"];
@@ -112,9 +113,14 @@ export const anglais: Matiere = {
   slogan: "Irregular verbs, vocabulary, sentences",
   unites: [
     uniteIrreguliers,
-    uniteBanque({ id: "vocabulary", titre: "Vocabulary", icone: "🗂️", description: "Words, false friends, idioms" }, vocabulaire),
-    uniteBanque({ id: "present", titre: "Present tenses", icone: "⏰", description: "Present simple & continuous" }, present),
-    uniteBanque({ id: "past", titre: "Past tenses", icone: "🕰️", description: "Regular & irregular verbs" }, passe),
-    uniteBanque({ id: "sentences", titre: "Sentences & questions", icone: "💬", description: "Word order, questions, conversation" }, phrases),
+    uniteMixte({ id: "vocabulary", titre: "Vocabulary", icone: "🗂️", description: "Words, false friends, idioms" }, vocabulaire, questionVocabulaire),
+    uniteMixte({ id: "present", titre: "Present tenses", icone: "⏰", description: "Present simple & continuous" }, present, questionPresent),
+    uniteMixte({ id: "past", titre: "Past tenses", icone: "🕰️", description: "Regular & irregular verbs" }, passe, questionPasse),
+    uniteMixte({ id: "sentences", titre: "Sentences & questions", icone: "💬", description: "Word order, questions, conversation" }, phrases, questionPhrase),
   ],
+  parcours: {
+    description: "Chaque étape contient les verbes irréguliers, le vocabulaire, le présent, le passé et les phrases et questions.",
+    lectures: [],
+    activites: ["irregular", "vocabulary", "present", "past", "sentences"],
+  },
 };

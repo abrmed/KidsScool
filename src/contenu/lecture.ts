@@ -1,6 +1,6 @@
 // Lecture — compréhension de texte et roman. Tous les textes sont ORIGINAUX, écrits pour KidsSchool.
 // Parcours progressifs : textes courts (≈200 mots) jusqu'à des textes longs (≈750 mots).
-import { melanger } from "./outils";
+import { cleQuestion, melanger } from "./outils";
 import { COMPREHENSION_PLUS, REDACTIONS_PLUS } from "./lecture2";
 import { COMPREHENSION_LONGS, REDACTIONS_LONGS } from "./lecture3";
 import { COMPREHENSION_NOUVEAUX, REDACTIONS_NOUVEAUX } from "./lecture4";
@@ -33,11 +33,13 @@ const chrono = (evenements: string[], explication: string): Question =>
 
 /** Une leçon = un texte du niveau demandé + ses questions (dans l'ordre de lecture). */
 function uniteLecture(infos: Omit<Unite, "produire">, lectures: Lecture[]): Unite {
-  const questionsDe = (l: Lecture, nombre: number, h: () => number) => {
+  const questionsDe = (l: Lecture, nombre: number, h: () => number, eviter?: Set<string>) => {
     // Les réponses rédigées sont toujours incluses (à la fin) ; les autres questions sont tirées au hasard.
     const redactions = REDACTIONS[l.texte.id] ?? [];
     const nbAutres = Math.max(0, nombre - redactions.length);
-    const indices = melanger(h, l.questions.map((_, i) => i)).slice(0, nbAutres).sort((a, b) => a - b);
+    // Questions pas encore vues d'abord (texte relu dans le parcours).
+    const vue = (i: number) => (eviter?.has(cleQuestion(l.questions[i])) ? 1 : 0);
+    const indices = melanger(h, l.questions.map((_, i) => i)).sort((a, b) => vue(a) - vue(b)).slice(0, nbAutres).sort((a, b) => a - b);
     return [...indices.map((i) => l.questions[i]), ...redactions].map((q) => ({ ...q, texteId: l.texte.id }));
   };
   return {
@@ -46,8 +48,8 @@ function uniteLecture(infos: Omit<Unite, "produire">, lectures: Lecture[]): Unit
       const candidates = lectures.filter((l) => l.niveau === niveau);
       return questionsDe(candidates[Math.floor(h() * candidates.length)] ?? lectures[0], nombre, h);
     },
-    produireTexte(texteId, nombre, h) {
-      return questionsDe(lectures.find((l) => l.texte.id === texteId) ?? lectures[0], nombre, h);
+    produireTexte(texteId, nombre, h, eviter) {
+      return questionsDe(lectures.find((l) => l.texte.id === texteId) ?? lectures[0], nombre, h, eviter);
     },
   };
 }

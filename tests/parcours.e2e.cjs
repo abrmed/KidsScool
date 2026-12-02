@@ -70,6 +70,8 @@ async function brancherBoite(ctx) {
     return route.fulfill({ status: 404, headers: CORS });
   });
 }
+/** Ouvre « Entraînement libre » (unités séparées) sur la page d'une matière. */
+const ouvrirLibre = async (p) => { await p.waitForSelector("text=Mon parcours"); if (!(await p.locator("details[open] >> text=Entraînement libre").count())) await p.click("text=Entraînement libre"); };
 const attendre = async (cond, ms = 10000) => { const t = Date.now(); while (!(await cond()) && Date.now() - t < ms) await new Promise((r) => setTimeout(r, 200)); return cond(); };
 
 const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.screenshot({ path: `${S}/${nom}.png`, fullPage: true }); };
@@ -107,11 +109,16 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(await p.isVisible("text=Anglais") && await p.isVisible("text=Français") && await p.isVisible("text=Mathématiques"), "Accueil élève : 3 matières");
 
   // 2b. Nouvelles unités
-  await p.goto(URL + "/matiere/?m=anglais"); await p.waitForSelector("text=Irregular verbs");
+  await p.goto(URL + "/matiere/?m=anglais"); await p.waitForSelector("text=Mon parcours");
+  ok(await p.isVisible("text=👉 Étape 1") && (await p.locator("#etape-1 li").count()) === 5, "Anglais : parcours sans fin, étape 1 avec les 5 thèmes");
+  await capture(p, S, "s3a-parcours-anglais");
+  await ouvrirLibre(p); await p.waitForSelector("text=Irregular verbs");
   ok(true, "Anglais : unité « Irregular verbs » présente");
   await p.click('a[href*="u=irregular&n=2"]'); await p.waitForSelector("text=1/8");
   await capture(p, S, "s3b-irreguliers");
-  await p.goto(URL + "/matiere/?m=maths"); await p.waitForSelector("text=Résolution de problèmes");
+  await p.goto(URL + "/matiere/?m=maths"); await p.waitForSelector("text=Mon parcours");
+  ok(await p.isVisible("text=👉 Étape 1") && (await p.locator("#etape-1 li").count()) === 7, "Maths : parcours sans fin, étape 1 avec les 7 thèmes");
+  await ouvrirLibre(p); await p.waitForSelector("text=Résolution de problèmes");
   ok(true, "Maths : unité « Résolution de problèmes » présente");
   await p.click('a[href*="u=situations&n=2"]'); await p.waitForSelector("text=1/4");
   // Au niveau Facile, certaines situations sont à choix multiple : on recharge jusqu'à tomber sur une question avec démarche.
@@ -125,7 +132,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await p.goto(URL + "/accueil/"); await p.waitForSelector("text=Mes matières");
 
   // 3. Chemin + leçon de maths
-  await p.click("text=Mathématiques"); await p.waitForSelector("text=Nombres et opérations");
+  await p.click("text=Mathématiques"); await ouvrirLibre(p); await p.waitForSelector("text=Nombres et opérations");
   ok(await p.locator('a[href*="u=operations&n=2"]').count() === 1 && await p.locator('a[href*="n=1"]').count() === 0 && await p.isVisible("text=Facile"), "Chemin : 3 niveaux, « Facile » ouvert (plus de Débutant)");
   ok(await p.locator('a[href*="u=operations&n=3"]').count() === 0, "Chemin : « Intermédiaire » verrouillé au départ");
   await p.click('a[href*="u=operations&n=2"]'); await p.waitForSelector("text=1/8");
@@ -133,6 +140,10 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   for (let i = 0; i < 8; i++) {
     await repondreAuHasard(p);
     if (i === 0) {
+      // Le bouton Valider est juste sous la zone de réponse (pas tout en bas de la page).
+      const zone = await p.locator('[role="radiogroup"], #reponse, [aria-label="Ta phrase"]').last().boundingBox();
+      const bouton = await p.locator("button", { hasText: /^Valider$/ }).boundingBox();
+      ok(zone && bouton && bouton.y - (zone.y + zone.height) < 120 && bouton.y > zone.y, "Bouton Valider placé juste sous les réponses");
       await p.locator("button", { hasText: /^Valider$/ }).click();
       await p.waitForSelector('[role="status"]');
       await capture(p, S, "s5e-correction-immediate");
@@ -148,7 +159,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   const fin = await p.textContent("main");
   ok(/\d(,5)?\/8/.test(fin), "Fin de leçon : le score s'affiche");
   ok(explications === 8, "Correction immédiate : chaque réponse est validée avec une explication (8/8)");
-  await p.click("text=Mon chemin"); await p.waitForSelector("text=Nombres et opérations");
+  await p.click("text=Mon chemin"); await ouvrirLibre(p); await p.waitForSelector("text=Nombres et opérations");
   ok(await p.locator('a[href*="u=operations&n=3"]').count() === 1 && await p.isVisible("text=Difficile"), "Chemin : « Intermédiaire » débloqué après la leçon");
 
   // 4. Lecture : texte affiché + réponses rédigées

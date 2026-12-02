@@ -8,7 +8,7 @@ import { BlocTexte } from "@/components/BlocTexte";
 import { Dictee } from "@/components/Dictee";
 import { Chargement, boutonPrincipal, boutonSecondaire, champ } from "@/components/ui";
 import { CONSIGNES_ANNOTATION, QUESTIONS_PAR_LECON, compterMots, estNiveau, niveauAffiche, trouverTexte, trouverUnite, niveauContenu } from "@/contenu";
-import { creerHasard, melanger } from "@/contenu/outils";
+import { cleQuestion, creerHasard, melanger } from "@/contenu/outils";
 import { NOMS_NIVEAUX, type Annotation, type Niveau, type Question } from "@/contenu/types";
 import { afficherScore, bonneReponse, etoiles, evaluer } from "@/lib/correction";
 import { encoderFiche, lienFiche } from "@/lib/fiche";
@@ -48,14 +48,23 @@ function Lecon() {
   // Questions tirées une seule fois au début de la leçon.
   const [graine] = useState(() => Date.now());
   const [debut] = useState(() => Date.now());
+  const donneesPretes = d !== null;
   const questions = useMemo(() => {
     if (!trouve || !niveau) return [];
     const hasard = creerHasard(graine);
     const nombre = trouve.unite.nombreQuestions ?? QUESTIONS_PAR_LECON;
-    if (etape) return trouve.unite.produireTexte && etape.lecture ? trouve.unite.produireTexte(etape.lecture.texteId, nombre, hasard) : trouve.unite.produire(etape.contenu, nombre, hasard);
+    if (etape) {
+      // Questions déjà vues dans le parcours (étapes précédentes) : on en propose d'autres.
+      const eviter = new Set(d!.resultats.filter((r) => r.profilId === profilId && r.parcours && r.matiere === trouve.matiere.id).flatMap((r) => r.reponses.map((x) => cleQuestion(x.question))));
+      return trouve.unite.produireTexte && etape.lecture
+        ? trouve.unite.produireTexte(etape.lecture.texteId, nombre, hasard, eviter)
+        : trouve.unite.produire(etape.contenu, nombre, hasard, eviter);
+    }
     const contenu = enRevision ? niveau : niveauContenu(niveau, trouve.unite.id, hasard);
     return trouve.unite.produire(contenu, nombre, hasard);
-  }, [trouve, niveau, graine, enRevision, etape]);
+    // Calculées une seule fois par leçon : elles ne doivent pas changer quand les données de l'appareil changent.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trouve?.matiere.id, trouve?.unite.id, niveau, graine, enRevision, etape?.numero, donneesPretes]);
   const [reponses, setReponses] = useState<ReponseEleve[]>([]);
   const [resultat, setResultat] = useState<Resultat | null>(null);
   const [enregistree, setEnregistree] = useState(false);
@@ -370,7 +379,8 @@ function CarteQuestion({
 
       {correction && <Retroaction question={question} correction={correction} />}
 
-      <div className="sticky bottom-0 mt-auto bg-fond/90 pb-2 pt-4 backdrop-blur">
+      {/* Bouton juste sous les réponses (demande du parent : ne pas avoir à descendre tout en bas pour valider). */}
+      <div className="pb-2">
         {correction ? (
           <button type="button" autoFocus onClick={() => onValider(reponse, avecDemarche ? demarche : undefined)} className={`${boutonPrincipal} w-full`}>
             {derniere ? "Voir mon score et l'envoyer 🏁" : "Continuer →"}

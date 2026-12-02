@@ -5,7 +5,7 @@ import type { Niveau, Question } from "./types";
 /** [base, prétérit, participe passé, sens en français, complément pour une phrase, groupe de difficulté 1-3] */
 type Verbe = [string, string, string, string, string, 1 | 2 | 3];
 
-const VERBES: Verbe[] = [
+export const VERBES_IRREGULIERS: Verbe[] = [
   ["be", "was/were", "been", "être", "very happy", 1],
   ["go", "went", "gone", "aller", "to the park", 1],
   ["have", "had", "had", "avoir", "a great idea", 1],
@@ -94,7 +94,7 @@ const faussesFormes = (base: string) => {
 
 function question(niveau: Niveau, h: () => number): Question {
   const groupe = niveau <= 2 ? [1] : niveau === 3 ? [1, 2] : niveau === 4 ? [1, 2, 3] : [2, 3];
-  const v = choisir(h, VERBES.filter((x) => groupe.includes(x[5])));
+  const v = choisir(h, VERBES_IRREGULIERS.filter((x) => groupe.includes(x[5])));
   const [base, pret, pp, sens, cplt] = v;
   const sujetDebut = choisir(h, SUJETS);
   // Après « Yesterday, … » : « my sister », mais toujours « I ».
@@ -119,7 +119,7 @@ function question(niveau: Niveau, h: () => number): Question {
         consigne: "What does it mean?",
         enonce: `« to ${base} » means…`,
         bonne: sens,
-        autres: melanger(h, VERBES.filter((x) => x[3] !== sens).map((x) => x[3])).slice(0, 3),
+        autres: melanger(h, VERBES_IRREGULIERS.filter((x) => x[3] !== sens).map((x) => x[3])).slice(0, 3),
         explication: expl,
       };
     case "preterit":

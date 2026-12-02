@@ -28,22 +28,49 @@ export function melanger<T>(h: () => number, liste: readonly T[]): T[] {
  * Unité basée sur une banque de questions écrites à la main.
  * Une leçon de niveau N prend surtout des questions de niveau N, complétées par le niveau voisin.
  */
+/** Identifiant d'une question, pour ne pas reposer celles déjà vues dans le parcours. */
+export const cleQuestion = (q: Question) => `${q.type}|${q.enonce}|${q.type === "dictee" ? q.phrase : q.type === "ordre" ? q.mots.join(" ") : ""}`;
+/** Pénalité d'une question déjà vue : on préfère une question nouvelle, même un peu plus loin du niveau. */
+const DEJA_VUE = 2.5;
+
 export function uniteBanque(
   infos: Omit<Unite, "produire">,
   banque: QuestionBanque[],
 ): Unite {
   return {
     ...infos,
-    produire(niveau, nombre, h) {
-      // Priorité au niveau demandé, puis aux niveaux voisins ; un peu de hasard pour varier.
+    produire(niveau, nombre, h, eviter) {
+      // Priorité au niveau demandé, puis aux niveaux voisins ; un peu de hasard pour varier ; les questions déjà vues en dernier.
       const tries = banque
-        .map((q) => ({ q, cle: Math.abs(q.niveau - niveau) + h() * 0.9 }))
+        .map((q) => ({ q, cle: Math.abs(q.niveau - niveau) + h() * 0.9 + (eviter?.has(cleQuestion(q as Question)) ? DEJA_VUE : 0) }))
         .sort((a, b) => a.cle - b.cle)
         .map((x) => x.q);
       return melanger(h, tries.slice(0, nombre)).map((q) => {
         const { niveau: _niveau, ...question } = q; // eslint-disable-line @typescript-eslint/no-unused-vars
         return question as Question;
       });
+    },
+  };
+}
+
+/**
+ * Unité mixte : questions écrites à la main (banque) + questions générées. La banque fournit au plus la moitié de la
+ * leçon ; les questions déjà vues dans le parcours sont remplacées par des questions générées, toujours nouvelles.
+ */
+export function uniteMixte(
+  infos: Omit<Unite, "produire">,
+  banque: QuestionBanque[],
+  generer: (niveau: Niveau, h: () => number) => Question,
+): Unite {
+  const b = uniteBanque(infos, banque);
+  const g = uniteGeneree(infos, generer);
+  return {
+    ...infos,
+    produire(niveau, nombre, h, eviter) {
+      const deBanque = b.produire(niveau, Math.ceil(nombre / 2), h, eviter).filter((q) => !eviter?.has(cleQuestion(q)));
+      const deja = new Set([...(eviter ?? []), ...deBanque.map(cleQuestion)]);
+      const generees = g.produire(niveau, nombre - deBanque.length, h, deja).filter((q) => !deBanque.some((x) => cleQuestion(x) === cleQuestion(q)));
+      return melanger(h, [...deBanque, ...generees]).slice(0, nombre);
     },
   };
 }
@@ -55,13 +82,15 @@ export function uniteGeneree(
 ): Unite {
   return {
     ...infos,
-    produire(niveau, nombre, h) {
+    produire(niveau, nombre, h, eviter) {
       const vues = new Set<string>();
       const resultat: Question[] = [];
-      for (let essais = 0; resultat.length < nombre && essais < nombre * 20; essais++) {
+      for (let essais = 0; resultat.length < nombre && essais < nombre * 40; essais++) {
         const q = generer(niveau, h);
-        if (!vues.has(q.enonce)) {
-          vues.add(q.enonce);
+        // Pendant les premiers essais, on refuse aussi les questions déjà vues dans le parcours.
+        const cle = cleQuestion(q);
+        if (!vues.has(cle) && !(eviter?.has(cle) && essais < nombre * 20)) {
+          vues.add(cle);
           resultat.push(q);
         }
       }

@@ -75,11 +75,11 @@ export type Unite = {
   icone: string;
   description: string;
   /** Produit les questions d'une leçon (niveau donné, nombre voulu, hasard reproductible). */
-  produire: (niveau: Niveau, nombre: number, hasard: () => number) => Question[];
+  produire: (niveau: Niveau, nombre: number, hasard: () => number, eviter?: Set<string>) => Question[];
   /** Nombre de questions par leçon pour cette unité (par défaut 8). */
   nombreQuestions?: number;
   /** Lecture : questions d'un texte précis (parcours). */
-  produireTexte?: (texteId: string, nombre: number, hasard: () => number) => Question[];
+  produireTexte?: (texteId: string, nombre: number, hasard: () => number, eviter?: Set<string>) => Question[];
 };
 
 export type Matiere = {
@@ -94,7 +94,14 @@ export type Matiere = {
 };
 
 /** Parcours sans fin : textes de lecture possibles et autres activités de chaque étape. */
-export type ConfigParcours = { lectures: { uniteId: string; texteId: string; niveau: Niveau }[]; activites: string[] };
+export type ConfigParcours = {
+  /** Phrase affichée : ce que contient chaque étape. */
+  description: string;
+  /** Textes de lecture (une lecture par étape) ; vide = pas de lecture. */
+  lectures: { uniteId: string; texteId: string; niveau: Niveau }[];
+  /** Autres activités de chaque étape (identifiants d'unités, dans l'ordre). */
+  activites: string[];
+};
 
 /** Étape d'un parcours : difficulté (contenu 1 à 5), texte de lecture et activités (identifiants d'unités, dans l'ordre). */
 export type Etape = { numero: number; contenu: Niveau; lecture?: { uniteId: string; texteId: string }; activites: string[] };

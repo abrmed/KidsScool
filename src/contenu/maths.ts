@@ -231,6 +231,11 @@ export const maths: Matiere = {
     uniteGeneree({ id: "equations", titre: "Équations", icone: "⚖️", description: "Trouver la valeur de x" }, equations),
     uniteGeneree({ id: "geometrie", titre: "Géométrie", icone: "📐", description: "Périmètre, aire, angles" }, geometrie),
   ],
+  parcours: {
+    description: "Chaque étape contient les opérations, les fractions, les pourcentages, les équations, la géométrie, un problème et une situation-problème.",
+    lectures: [],
+    activites: ["operations", "fractions", "proportions", "equations", "geometrie", "problemes", "situations"],
+  },
 };
 
 // Évite l'avertissement « non utilisé » si on retire un jour un générateur.

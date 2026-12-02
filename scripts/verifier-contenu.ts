@@ -2,7 +2,7 @@
 // bonnes réponses acceptées par le correcteur, textes sans « NaN » ni « undefined ».
 // Usage : npx tsx scripts/verifier-contenu.ts
 import { MATIERES, NIVEAUX_CONTENU as NIVEAUX, QUESTIONS_PAR_LECON, trouverTexte } from "../src/contenu";
-import { creerHasard } from "../src/contenu/outils";
+import { cleQuestion, creerHasard } from "../src/contenu/outils";
 import { prochaineEtape, reussite } from "../src/contenu/parcours";
 import { bonneReponse, estCorrecte, evaluer } from "../src/lib/correction";
 import type { EtapeFaite, QuestionDictee, QuestionRedaction } from "../src/contenu/types";
@@ -56,8 +56,10 @@ for (const m of MATIERES) if (m.parcours) {
   for (let k = 0; k < 60; k++) {
     const e = prochaineEtape(m.parcours, hist);
     const ou = `Parcours ${m.id} étape ${e.numero}`;
-    if (e.activites.length !== 6) signaler(`${ou} : ${e.activites.length} activités`);
-    if (!e.lecture || !trouverTexte(e.lecture.texteId)) signaler(`${ou} : texte manquant`);
+    const avecLecture = m.parcours.lectures.length > 0;
+    if (e.activites.length !== m.parcours.activites.length + (avecLecture ? 1 : 0)) signaler(`${ou} : ${e.activites.length} activités`);
+    if (new Set([...m.parcours.activites, ...m.unites.map((u) => u.id)]).size !== m.unites.length) signaler(`${ou} : activité inconnue`);
+    if (avecLecture && (!e.lecture || !trouverTexte(e.lecture.texteId))) signaler(`${ou} : texte manquant`);
     for (const uid of e.activites) {
       const u = m.unites.find((x) => x.id === uid);
       if (!u) { signaler(`${ou} : unité inconnue ${uid}`); continue; }
@@ -72,9 +74,21 @@ for (const m of MATIERES) if (m.parcours) {
     const taux = k < 25 ? 1 : k < 45 ? 0.3 : 0.65; // fort, faible, moyen
     hist.push({ ...e, faites: Object.fromEntries(e.activites.map((u) => [u, { score: 8 * taux, total: 8, etoiles: 2 }])) });
   }
+  if (Math.max(...hist.map((e) => e.contenu)) !== 5 || Math.min(...hist.slice(25).map((e) => e.contenu)) !== 1) signaler(`Parcours ${m.id} : la difficulté ne s'adapte pas`);
+  // Toutes les unités de la matière sont dans chaque étape.
+  if (m.unites.some((u) => !hist[0].activites.includes(u.id) && !["comprehension", "roman", "classiques"].includes(u.id))) signaler(`Parcours ${m.id} : une unité manque dans l'étape`);
+  // Questions déjà vues évitées : deux leçons de suite, au même niveau, ne se répètent pas (quand la banque le permet).
+  for (const uid of m.parcours.activites) {
+    const u = m.unites.find((x) => x.id === uid)!;
+    const n = u.nombreQuestions ?? QUESTIONS_PAR_LECON;
+    const a = u.produire(2, n, creerHasard(7));
+    const b = u.produire(2, n, creerHasard(8), new Set(a.map(cleQuestion)));
+    const repetees = b.filter((q) => a.some((x) => cleQuestion(x) === cleQuestion(q))).length;
+    if (repetees > 0) signaler(`Parcours ${m.id} : ${uid} répète ${repetees} question(s) déjà vue(s)`);
+  }
+  if (!m.parcours.lectures.length) continue;
   const chapitres = hist.map((e) => e.lecture?.texteId).filter((t) => t?.startsWith("phare-"));
   if (chapitres.join() !== ["phare-1", "phare-2", "phare-3", "phare-4", "phare-5"].join()) signaler(`Parcours ${m.id} : chapitres du roman ${chapitres.join()}`);
-  if (Math.max(...hist.map((e) => e.contenu)) !== 5 || Math.min(...hist.slice(25).map((e) => e.contenu)) !== 1) signaler(`Parcours ${m.id} : la difficulté ne s'adapte pas`);
   if (new Set(hist.map((e) => e.lecture?.texteId)).size < 15) signaler(`Parcours ${m.id} : trop peu de textes différents`);
 }
 

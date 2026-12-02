@@ -227,6 +227,13 @@
 - Lecture : roman dans l'ordre des chapitres, textes de compréhension et grands classiques, en rotation, le plus proche du niveau.
 - Testé : 153 000 questions + 60 étapes simulées, 0 problème ; navigateur 70/70 (étape 1 complète, bilan, étape 2).
 
+### Étape W : parcours sans fin en anglais et en maths, questions jamais répétées, bouton Valider — ✅ publié 2026-12-02, ⏳ à confirmer par le parent
+- Parcours français confirmé par le parent (« oui ça fonctionne »).
+- Anglais (5 thèmes) et Maths (7 thèmes) : même parcours sans fin et adaptatif.
+- Nouveaux générateurs : conjugaison (48 verbes, 5 temps), accords, homophones (90 phrases), synonymes/contraires, dictées construites ; anglais : present, past, vocabulaire par thème et faux amis, phrases à ordonner. Les questions déjà vues dans le parcours sont évitées.
+- Bouton Valider/Continuer juste sous les réponses.
+- Testé : 153 000 questions + simulations du parcours, 0 problème ; navigateur 73/73.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.

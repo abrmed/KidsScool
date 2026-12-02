@@ -1,6 +1,6 @@
-// Parcours de Français SANS FIN et ADAPTATIF (demande du parent, 2026-12-02).
-// Chaque étape contient toujours les 6 activités : une lecture (roman dans l'ordre des chapitres, texte de
-// compréhension ou grand classique), une dictée, des homophones, de la conjugaison, des accords et du vocabulaire.
+// Parcours SANS FIN et ADAPTATIF de chaque matière (demande du parent, 2026-12-02).
+// Chaque étape contient toujours toutes les activités de la matière (Français : une lecture — roman dans l'ordre des
+// chapitres, texte de compréhension ou grand classique — puis dictée, homophones, conjugaison, accords, vocabulaire).
 // La difficulté (contenu 1 à 5) de l'étape suivante dépend des points obtenus à l'étape qui vient de finir.
 import type { ConfigParcours, Etape, EtapeFaite, Niveau } from "./types";
 
@@ -69,4 +69,4 @@ export function etapesEleve(config: ConfigParcours, historique: EtapeFaite[]): E
   return [...historique, { ...prochaineEtape(config, historique), faites: {} }];
 }
 
-export const AUTRES_ACTIVITES_FRANCAIS = ["dictee", "homophones", "conjugaison", "accords", "vocabulaire"];
+

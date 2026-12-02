@@ -1,8 +1,8 @@
 // Français — 2e secondaire (PFEQ). Questions originales écrites pour KidsSchool.
 import { uniteDictee } from "./dictee";
 import { CATALOGUE_LECTURE, uniteClassiques, uniteComprehension, uniteRoman } from "./lecture";
-import { uniteBanque } from "./outils";
-import { AUTRES_ACTIVITES_FRANCAIS } from "./parcours";
+import { questionAccord, questionConjugaison, questionHomophone, questionVocabulaire } from "./gen-francais";
+import { uniteMixte } from "./outils";
 import type { Matiere, QuestionBanque } from "./types";
 
 const c = (niveau: QuestionBanque["niveau"], enonce: string, bonne: string, autres: string[], explication: string, consigne = "Choisis le bon mot"): QuestionBanque =>
@@ -115,13 +115,14 @@ export const francais: Matiere = {
     uniteRoman,
     uniteClassiques,
     uniteDictee,
-    uniteBanque({ id: "homophones", titre: "Homophones", icone: "🎭", description: "a/à, et/est, ses/ces…" }, homophones),
-    uniteBanque({ id: "conjugaison", titre: "Conjugaison", icone: "⏳", description: "Présent, imparfait, futur, passé composé" }, conjugaison),
-    uniteBanque({ id: "accords", titre: "Accords", icone: "🧩", description: "Adjectifs, pluriels, participes passés" }, accords),
-    uniteBanque({ id: "vocabulaire", titre: "Vocabulaire et phrases", icone: "💬", description: "Synonymes, expressions, phrases" }, vocabulaire),
+    uniteMixte({ id: "homophones", titre: "Homophones", icone: "🎭", description: "a/à, et/est, ses/ces…" }, homophones, questionHomophone),
+    uniteMixte({ id: "conjugaison", titre: "Conjugaison", icone: "⏳", description: "Présent, imparfait, futur, passé composé" }, conjugaison, questionConjugaison),
+    uniteMixte({ id: "accords", titre: "Accords", icone: "🧩", description: "Adjectifs, pluriels, participes passés" }, accords, questionAccord),
+    uniteMixte({ id: "vocabulaire", titre: "Vocabulaire et phrases", icone: "💬", description: "Synonymes, expressions, phrases" }, vocabulaire, questionVocabulaire),
   ],
   parcours: {
+    description: "Chaque étape contient une lecture, une dictée, des homophones, de la conjugaison, des accords et du vocabulaire.",
     lectures: CATALOGUE_LECTURE.map((f) => ({ uniteId: f.uniteId, texteId: f.texte.id, niveau: f.niveau })),
-    activites: AUTRES_ACTIVITES_FRANCAIS,
+    activites: ["dictee", "homophones", "conjugaison", "accords", "vocabulaire"],
   },
 };
