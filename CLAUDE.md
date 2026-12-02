@@ -29,6 +29,7 @@ Depuis le 2026-11-25 : **aucun compte, aucune base de données, aucune connexion
 - Deux moyens pour les parents : consulter l'appareil de l'enfant, ou ouvrir la **fiche de résultats** (lien `…/parents/#fiche=…` compressé, envoyé par l'enfant).
 - Lecture : l'élève peut **annoter** le texte (🖍️ surligner des mots en 3 couleurs, notes en marge) selon des consignes par niveau (`CONSIGNES_ANNOTATION`) ; les annotations sont dans le résultat et visibles des parents. Impression : **catalogue de lecture** (résumé, mots, pages, exercices) et marge d'annotation.
 - Lecture niveau 3+ : **Défi concentration** (lire tout le texte d'abord, chronomètre, temps minimum = 40 % du temps conseillé à 150 mots/min ; en test, `window.__KIDSSCHOOL_TEST`) ; niveau 5 : **Défi mémoire** facultatif (questions sans le texte, +15 points). Les textes allongent d'un niveau à l'autre.
+- **Révisions** (Espace parents → 📚 Révisions) : matières et examens créés par les parents, visibles seulement des enfants assignés, envoyés par lien `…/#revision=…`. Pour un cahier photographié : écrire l'examen en JSON dans `revisions-privees/` (ignoré par Git, **jamais** dans le dépôt) puis `npx tsx scripts/creer-revision.ts <fichier.json>` donne le lien d'import (modèle : `tests/revision-demo.json`).
 - **Pas de contenu d'Alloprof ni de romans protégés** dans le site (droit d'auteur) : seulement des textes originaux, des liens, ou (à décider) le domaine public.
 - Exercices **originaux** (pas de copie d'Alloprof). 5 niveaux : Débutant, Facile, Intermédiaire, Avancé, Défi.
 - Ne jamais écrire les prénoms réels de la famille dans le dépôt : ils ne vivent que dans le navigateur de chaque appareil.
@@ -37,5 +38,5 @@ Depuis le 2026-11-25 : **aucun compte, aucune base de données, aucune connexion
 - Next.js 16 en export statique (`output: "export"`, dossier `out/`), Tailwind 4, polices Fredoka/Nunito installées localement.
 - Données : `localStorage` (`src/lib/stockage.ts`), toujours protégé par try/catch.
 - Contenu : `src/contenu/` (maths générées, français et anglais en banques). Après toute modification : `npm run verifier` (doit afficher 0 problème).
-- Test navigateur : `npm run build`, servir `out/` sur le port 3200, puis `node tests/parcours.e2e.cjs <dossier-captures>` (46 vérifications).
+- Test navigateur : `npm run build`, servir `out/` sur le port 3200, puis `node tests/parcours.e2e.cjs <dossier-captures>` (51 vérifications).
 - En ligne (GitHub Pages) : construire avec `NEXT_PUBLIC_BASE_PATH=/KidsScool`.

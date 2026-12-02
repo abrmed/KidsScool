@@ -1,0 +1,6 @@
+{ "nom": "DÉMO Sciences", "icone": "🔬", "examens": [ { "titre": "DÉMO Chapitre 1 — Les états de la matière", "notes": "DÉMO. La matière existe sous trois états : solide, liquide, gazeux. La fusion fait passer de solide à liquide.",
+  "questions": [
+    { "type": "choix", "consigne": "Choisis la bonne réponse", "enonce": "Quel changement d'état fait passer de solide à liquide ?", "bonne": "La fusion", "autres": ["La solidification", "La condensation", "La sublimation"], "explication": "La fusion : solide → liquide (ex. un glaçon qui fond)." },
+    { "type": "choix", "consigne": "Vrai ou faux ?", "enonce": "L'eau bout à 100 °C au niveau de la mer.", "bonne": "Vrai", "autres": ["Faux"], "explication": "À pression normale, l'eau bout à 100 °C." },
+    { "type": "saisie", "consigne": "Écris la réponse", "enonce": "Combien y a-t-il d'états de la matière vus dans le chapitre ?", "acceptees": ["3", "trois"], "explication": "Solide, liquide et gazeux : 3 états." }
+  ] } ] }

@@ -42,7 +42,8 @@ export type Resultat = {
   id: string;
   profilId: string;
   prenom: string;
-  matiere: MatiereId;
+  /** Matière (« anglais », « francais », « maths ») ou révision créée par un parent (« perso:… »). */
+  matiere: MatiereId | `perso:${string}`;
   matiereNom: string;
   uniteId: string;
   uniteTitre: string;
@@ -80,6 +81,29 @@ export type Donnees = {
   parent: CodeProtege | null;
   /** Commentaires publiés par un parent, visibles par l'enfant. */
   retours: Retour[];
+  /** Matières de révision créées par les parents (ex. un examen fait à partir du cahier). */
+  revisions?: MatiereRevision[];
+};
+
+/** Examen de révision (créé par un parent ou importé). */
+export type ExamenRevision = {
+  id: string;
+  titre: string;
+  /** Fiche de révision : notions à revoir avant l'examen (facultatif). */
+  notes?: string;
+  questions: Question[];
+  creeLe: number;
+};
+
+/** Matière de révision créée par un parent ; visible seulement des enfants choisis. */
+export type MatiereRevision = {
+  id: string;
+  nom: string;
+  icone: string;
+  /** Enfants qui la voient (identifiants de profils). */
+  profils: string[];
+  examens: ExamenRevision[];
+  creeLe: number;
 };
 
 const CLE = "kidsschool.v1";
@@ -286,3 +310,38 @@ export function installerProfils(parent: CodeProtege, profils: Profil[], remplac
     return { ...d, parent, profils: [...fusion, ...profils.filter((p) => !ids.has(p.id))] };
   });
 }
+
+// ── Matières de révision (créées par les parents) ────────────
+export function enregistrerRevision(m: MatiereRevision) {
+  modifier((d) => {
+    const liste = d.revisions ?? [];
+    return { ...d, revisions: liste.some((x) => x.id === m.id) ? liste.map((x) => (x.id === m.id ? m : x)) : [...liste, m] };
+  });
+}
+
+export function supprimerRevision(id: string) {
+  modifier((d) => ({ ...d, revisions: (d.revisions ?? []).filter((x) => x.id !== id) }));
+}
+
+/** Installe des révisions reçues par lien (fusion par identifiant ; les examens s'ajoutent). */
+export function installerRevisions(recues: MatiereRevision[]) {
+  modifier((d) => {
+    const liste = [...(d.revisions ?? [])];
+    for (const recue of recues) {
+      const i = liste.findIndex((x) => x.id === recue.id);
+      // Révision préparée par Claude (aucun enfant assigné) : on garde l'assignation existante, sinon tous les enfants de l'appareil.
+      const profils = recue.profils.length ? recue.profils : i >= 0 ? liste[i].profils : d.profils.map((p) => p.id);
+      const m = { ...recue, profils };
+      if (i < 0) liste.push(m);
+      else {
+        const ids = new Set(m.examens.map((e) => e.id));
+        liste[i] = { ...m, examens: [...liste[i].examens.filter((e) => !ids.has(e.id)), ...m.examens] };
+      }
+    }
+    return { ...d, revisions: liste };
+  });
+}
+
+/** Révisions visibles par un enfant (seulement celles que les parents lui ont assignées, avec au moins un examen). */
+export const revisionsDe = (d: Donnees, profilId: string) =>
+  (d.revisions ?? []).filter((m) => m.profils.includes(profilId) && m.examens.length > 0);

@@ -2,7 +2,7 @@
 // « Fiche de résultats » : un lien que l'enfant envoie à un parent.
 // Le résultat est compressé dans le lien (après #, donc jamais envoyé à un serveur).
 // Le parent l'ouvre dans l'Espace parents, protégé par son code.
-import type { CodeProtege, Profil, Resultat, Retour } from "./stockage";
+import type { CodeProtege, MatiereRevision, Profil, Resultat, Retour } from "./stockage";
 
 const enBase64Url = (octets: Uint8Array) => {
   let bin = "";
@@ -86,4 +86,29 @@ export async function decoderInstallation(code: string): Promise<Installation | 
 export function lienInstallation(code: string) {
   const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   return `${window.location.origin}${base}/#installer=${code}`;
+}
+
+// ── Révisions : un lien qui installe une matière et ses examens sur un appareil ──
+export type PaquetRevision = { v: 1; revisions: MatiereRevision[] };
+
+export async function encoderRevisions(revisions: MatiereRevision[]): Promise<string> {
+  const json = new TextEncoder().encode(JSON.stringify({ v: 1, revisions } satisfies PaquetRevision));
+  return enBase64Url(await transformer(json, new CompressionStream("deflate-raw")));
+}
+
+export async function decoderRevisions(code: string): Promise<MatiereRevision[] | null> {
+  try {
+    const json = await transformer(deBase64Url(code.trim()), new DecompressionStream("deflate-raw"));
+    const obj = JSON.parse(new TextDecoder().decode(json)) as PaquetRevision;
+    if (obj?.v !== 1 || !Array.isArray(obj.revisions)) return null;
+    const ok = obj.revisions.every((m) => m.id && m.nom && Array.isArray(m.examens) && m.examens.every((e) => e.id && Array.isArray(e.questions)));
+    return ok ? obj.revisions : null;
+  } catch {
+    return null;
+  }
+}
+
+export function lienRevisions(code: string) {
+  const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+  return `${window.location.origin}${base}/#revision=${code}`;
 }

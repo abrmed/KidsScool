@@ -7,20 +7,25 @@ import { Decor } from "@/components/Decor";
 import { CreerCodeParent } from "@/components/CreerCodeParent";
 import { FormulaireJoueur } from "@/components/FormulaireJoueur";
 import { Avatar, Chargement, boutonPrincipal, boutonSecondaire, champ } from "@/components/ui";
-import { decoderInstallation, type Installation } from "@/lib/fiche";
-import { codeValide, installerProfils, modifier, useDonnees, type Profil } from "@/lib/stockage";
+import { decoderInstallation, decoderRevisions, type Installation } from "@/lib/fiche";
+import { codeValide, installerProfils, installerRevisions, modifier, useDonnees, type MatiereRevision, type Profil } from "@/lib/stockage";
 
 export default function Entree() {
   const d = useDonnees();
   const router = useRouter();
   const [choisi, setChoisi] = useState<string | null>(null);
   const [installation, setInstallation] = useState<Installation | null>(null);
+  const [revisionsRecues, setRevisionsRecues] = useState<MatiereRevision[] | null>(null);
+  const [revisionInstallee, setRevisionInstallee] = useState<string | null>(null);
 
   // Lien d'installation envoyé par un parent : …/#installer=…
   useEffect(() => {
     const lire = () => {
       const m = window.location.hash.match(/installer=([A-Za-z0-9_-]+)/);
       if (m) decoderInstallation(m[1]).then((inst) => inst && setInstallation(inst));
+      // Révision envoyée par un parent : …/#revision=…
+      const r = window.location.hash.match(/revision=([A-Za-z0-9_-]+)/);
+      if (r) decoderRevisions(r[1]).then((rev) => rev && setRevisionsRecues(rev));
     };
     lire();
     // Le lien peut être ouvert alors que le site est déjà affiché dans l'onglet.
@@ -43,7 +48,27 @@ export default function Entree() {
         </div>
 
         <section className="rounded-[2rem] bg-surface/95 p-6 shadow-2xl shadow-indigo-950/30 backdrop-blur sm:p-8">
-          {installation ? (
+          {revisionsRecues ? (
+            <div className="flex flex-col items-center gap-4 text-center">
+              <p className="text-6xl" aria-hidden>📚</p>
+              <h2 className="text-3xl font-bold">Nouvelle révision !</h2>
+              <p className="text-texte-doux">
+                Tes parents t&apos;ont préparé : <strong>{revisionsRecues.map((m) => `${m.icone} ${m.nom} (${m.examens.length} examen${m.examens.length > 1 ? "s" : ""})`).join(", ")}</strong>.
+              </p>
+              <button
+                type="button"
+                className={`${boutonPrincipal} w-full`}
+                onClick={() => {
+                  installerRevisions(revisionsRecues);
+                  setRevisionInstallee(revisionsRecues.map((m) => m.nom).join(", "));
+                  setRevisionsRecues(null);
+                  history.replaceState(null, "", window.location.pathname);
+                }}
+              >
+                Ajouter la révision 🚀
+              </button>
+            </div>
+          ) : installation ? (
             <Installer
               installation={installation}
               dejaSurAppareil={d.profils.filter((p) => !installation.profils.some((n) => n.id === p.id))}
@@ -61,6 +86,7 @@ export default function Entree() {
             <CodeEnfant profil={profilChoisi} index={d.profils.indexOf(profilChoisi)} onAnnuler={() => setChoisi(null)} />
           ) : (
             <>
+              {revisionInstallee && <p role="status" className="mb-4 rounded-2xl bg-emerald-100 px-4 py-3 text-center font-bold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">✅ Révision ajoutée : {revisionInstallee}. Entre dans ton profil pour la faire !</p>}
               <h2 className="text-center text-3xl font-bold">Qui joue ? 🎮</h2>
               <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
                 {d.profils.map((p, i) => (

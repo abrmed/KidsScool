@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { CreerCodeParent } from "@/components/CreerCodeParent";
 import { Impression } from "@/components/Impression";
+import { Revisions } from "@/components/Revisions";
 import { FormulaireJoueur } from "@/components/FormulaireJoueur";
 import { Avatar, Chargement, LienRetour, Page, boutonPrincipal, boutonSecondaire, champ } from "@/components/ui";
 import { trouverTexte } from "@/contenu";
@@ -71,7 +72,7 @@ function Verrou({ onOuvrir }: { onOuvrir: () => void }) {
 }
 
 function Contenu({ d, onFermer }: { d: Donnees; onFermer: () => void }) {
-  const [onglet, setOnglet] = useState<"resultats" | "imprimer" | "importer" | "joueurs" | "reglages">("resultats");
+  const [onglet, setOnglet] = useState<"resultats" | "revisions" | "imprimer" | "importer" | "joueurs" | "reglages">("resultats");
   const [ficheRecue, setFicheRecue] = useState<Resultat | null>(null);
 
   // Fiche reçue par lien (…/parents/#fiche=…)
@@ -87,6 +88,7 @@ function Contenu({ d, onFermer }: { d: Donnees; onFermer: () => void }) {
 
   const onglets = [
     ["resultats", "📊 Résultats"],
+    ["revisions", "📚 Révisions"],
     ["imprimer", "🖨️ Imprimer"],
     ["importer", "📥 Importer une fiche"],
     ["joueurs", "🎒 Joueurs"],
@@ -136,6 +138,7 @@ function Contenu({ d, onFermer }: { d: Donnees; onFermer: () => void }) {
       </nav>
 
       {onglet === "resultats" && <Resultats d={d} />}
+      {onglet === "revisions" && <Revisions d={d} />}
       {onglet === "imprimer" && <Impression />}
       {onglet === "importer" && <Importer onFiche={setFicheRecue} />}
       {onglet === "joueurs" && <Joueurs d={d} />}

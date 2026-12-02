@@ -239,6 +239,29 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await p.click("text=Voir le corrigé à l'écran");
   ok(await p.isVisible("text=Corrigé (parents)") && await p.isVisible("text=Réponse modèle"), "Impression : corrigé disponible pour les parents");
 
+  // 7d. Révisions créées par les parents (matière assignée à un seul enfant) + import d'un examen préparé par Claude
+  await p.click("text=📚 Révisions"); await p.click("text=Nouvelle matière de révision");
+  await p.fill("#nom-matiere", "DÉMO Univers social");
+  await p.locator("label", { hasText: "Démo Élève 2" }).locator("input").uncheck();
+  await p.click("text=Créer la matière"); await p.click("text=Créer un examen moi-même");
+  await p.fill("#titre-examen", "DÉMO Chapitre 2");
+  await p.fill('[aria-label="Énoncé de la question 1"]', "Quelle ville a été fondée en 1608 ?");
+  await p.fill('[aria-label="Bonne réponse de la question 1"]', "Québec");
+  await p.fill('[aria-label="Mauvaises réponses de la question 1"]', "Montréal\nTrois-Rivières");
+  await p.click("text=Ajouter une question");
+  await p.selectOption('[aria-label="Type de la question 2"]', "vraifaux");
+  await p.fill('[aria-label="Énoncé de la question 2"]', "Champlain a fondé Québec.");
+  await p.click("text=Enregistrer l'examen");
+  ok(await p.isVisible("text=Examen « DÉMO Chapitre 2 » enregistré"), "Révisions : le parent crée une matière et un examen");
+  await capture(p, S, "s7f-revision-parent");
+  await p.click("text=Envoyer cette matière aux appareils"); await p.waitForSelector("text=Lien copié");
+  const lienRevision = await p.evaluate(() => navigator.clipboard.readText());
+  await p.click("text=Toutes les matières");
+  await p.fill('textarea[placeholder^="https"]', require("child_process").execSync(`npx tsx scripts/creer-revision.ts tests/revision-demo.json ${URL}`, { cwd: __dirname + "/.." }).toString().trim().split("\n").pop());
+  await p.locator("button", { hasText: /^Importer$/ }).click();
+  await p.waitForSelector("text=Importé ✓", { timeout: 5000 }).catch(() => {});
+  ok(await p.isVisible("text=Importé ✓ 🔬 DÉMO Sciences (1 examen)"), "Révisions : examen préparé par Claude importé par lien");
+
   // 8. L'enfant voit le message de ses parents (sans les choix multiples)
   await p.goto(URL + "/");
   ok(await p.locator("text=Démo Élève 2").count() === 1, "Qui joue ? : les deux enfants apparaissent");
@@ -249,6 +272,20 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   const msg = await p.textContent("main");
   ok(msg.includes("Bravo pour tes efforts") && msg.includes("Ta réponse") && !msg.includes("Choix proposés"), "Messages : l'enfant voit le mot du parent et les commentaires (pas les choix multiples)");
   await capture(p, S, "s8-messages");
+
+  // 8b. L'enfant fait sa révision ; l'autre enfant ne voit pas la matière qui ne lui est pas assignée
+  await p.goto(URL + "/accueil/"); await p.waitForSelector("text=Mes révisions");
+  await p.click("text=DÉMO Univers social"); await p.click("text=Commencer l'examen");
+  await p.waitForSelector("text=1/2");
+  await faireLecon(p, 2);
+  ok(await p.isVisible("text=Ton score"), "Révisions : l'enfant fait l'examen de révision (correction immédiate, score)");
+  await p.goto(lienRevision); await p.waitForSelector("text=Nouvelle révision");
+  await p.click("text=Ajouter la révision"); await p.waitForSelector("text=Révision ajoutée");
+  ok(true, "Révisions : lien reçu sur l'appareil de l'enfant et ajouté");
+  await p.click("text=Démo Élève 2"); await p.fill("#code-secret", "9753"); await p.click("text=Entrer"); await p.waitForSelector("text=Mes matières");
+  const accueil2 = await p.textContent("main");
+  ok(accueil2.includes("DÉMO Sciences") && !accueil2.includes("DÉMO Univers social"), "Révisions : visibles seulement pour les enfants assignés");
+  await p.goto(URL + "/"); await p.click("text=Démo Élève >> nth=0"); await p.fill("#code-secret", "1357"); await p.click("text=Entrer"); await p.waitForSelector("text=Mes matières");
 
   // 9. L'enfant change son code
   await p.goto(URL + "/accueil/"); await p.click("text=Changer mon code secret");

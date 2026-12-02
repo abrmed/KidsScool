@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Avatar, Chargement, LienRetour, Page } from "@/components/ui";
 import { MATIERES, NIVEAUX } from "@/contenu";
-import { changerCodeJoueur, codeValide, formatCodeValide, niveauXp, serieActuelle, useDonnees, type Profil } from "@/lib/stockage";
+import { changerCodeJoueur, codeValide, formatCodeValide, niveauXp, revisionsDe, serieActuelle, useDonnees, type Profil } from "@/lib/stockage";
 import { champ } from "@/components/ui";
 
 const DEGRADES = {
@@ -99,6 +99,23 @@ export default function AccueilEleve() {
           })}
         </ul>
       </section>
+
+      {revisionsDe(d, profil.id).length > 0 && (
+        <section aria-labelledby="titre-revisions">
+          <h2 id="titre-revisions" className="mb-3 text-2xl font-semibold">📚 Mes révisions</h2>
+          <ul className="grid gap-4 sm:grid-cols-2">
+            {revisionsDe(d, profil.id).map((m) => (
+              <li key={m.id}>
+                <Link href={`/revision/?m=${m.id}`} className="group relative flex min-h-32 flex-col justify-end overflow-hidden rounded-3xl bg-linear-to-br from-fuchsia-500 to-violet-700 p-5 text-white shadow-lg transition hover:-translate-y-1">
+                  <span aria-hidden className="absolute -right-2 -top-2 text-6xl transition group-hover:scale-110">{m.icone}</span>
+                  <h3 className="relative text-2xl font-semibold">{m.nom}</h3>
+                  <p className="relative text-sm font-semibold opacity-90">{m.examens.length} examen{m.examens.length > 1 ? "s" : ""} de révision</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <ChangerMonCode profil={profil} />
     </Page>

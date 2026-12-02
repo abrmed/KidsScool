@@ -12,6 +12,7 @@ import { creerHasard, melanger } from "@/contenu/outils";
 import { NOMS_NIVEAUX, type Annotation, type Niveau, type Question } from "@/contenu/types";
 import { afficherScore, bonneReponse, etoiles, evaluer } from "@/lib/correction";
 import { encoderFiche, lienFiche } from "@/lib/fiche";
+import { uniteDeRevision } from "@/lib/revision";
 import { enregistrerResultat, nouvelId, pointsLecon, useDonnees, type ReponseEleve, type Resultat } from "@/lib/stockage";
 
 export default function PageLecon() {
@@ -26,8 +27,13 @@ function Lecon() {
   const params = useSearchParams();
   const router = useRouter();
   const d = useDonnees();
-  const trouve = trouverUnite(params.get("m"), params.get("u"));
-  const n = Number(params.get("n"));
+  // Révision créée par un parent (…/lecon/?perso=matière&e=examen) ou unité du programme.
+  const enRevision = params.has("perso");
+  const persoId = params.get("perso"), examenId = params.get("e");
+  // Mémorisé : l'ordre des questions ne doit pas changer pendant la leçon.
+  const revision = useMemo(() => (enRevision ? uniteDeRevision(d, persoId, examenId) : null), [enRevision, d, persoId, examenId]);
+  const trouve = enRevision ? revision : trouverUnite(params.get("m"), params.get("u"));
+  const n = enRevision ? 3 : Number(params.get("n"));
   const niveau: Niveau | null = estNiveau(n) ? n : null;
   const profil = d?.profils.find((p) => p.id === d.profilActif);
 
@@ -53,7 +59,7 @@ function Lecon() {
   if (!d || !profil || !trouve || !niveau || questions.length === 0) return <Chargement />;
 
   const { matiere, unite } = trouve;
-  const retour = `/matiere/?m=${matiere.id}`;
+  const retour = enRevision ? `/revision/?m=${params.get("perso")}` : `/matiere/?m=${matiere.id}`;
 
   if (resultat) return <EcranFin resultat={resultat} retour={retour} envoi={envoi} />;
 
@@ -150,7 +156,7 @@ function Lecon() {
       </div>
 
       <p className="text-sm font-bold text-texte-doux">
-        {matiere.icone} {unite.titre} · Niveau {niveau} ({NOMS_NIVEAUX[niveau]})
+        {matiere.icone} {enRevision ? `Révision · ${matiere.nom} · ${unite.titre}` : `${unite.titre} · Niveau ${niveau} (${NOMS_NIVEAUX[niveau]})`}
       </p>
 
       {/* La clé force un nouvel affichage (et l'animation) à chaque question. */}

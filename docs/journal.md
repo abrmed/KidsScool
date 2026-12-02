@@ -170,6 +170,13 @@
 - Testé : 145 000 questions, 0 problème ; navigateur 46/46.
 - Alloprof : impossible d'intégrer leurs livres et romans (droit d'auteur). Alternatives proposées : liens, classiques du domaine public, « mon propre livre ».
 
+### Étape M : matières de révision créées par les parents — ✅ 2026-12-02
+- Espace parents → « 📚 Révisions » : créer une matière (nom, icône), choisir les enfants qui la voient, créer/modifier/supprimer des examens (choix multiple, vrai ou faux, réponse courte, réponse écrite avec idées attendues), fiche de révision facultative.
+- Examen préparé par Claude à partir des photos du cahier : le parent envoie les photos dans la conversation, Claude écrit l'examen (JSON hors du dépôt, dossier `revisions-privees/` ignoré par Git), puis `npx tsx scripts/creer-revision.ts <fichier.json>` donne un lien `…/#revision=…` à coller dans « Importer » (ou à ouvrir).
+- « 📲 Envoyer cette matière aux appareils des enfants » : lien `…/#revision=…` ; l'enfant l'ouvre, touche « Ajouter la révision ».
+- Côté enfant : section « 📚 Mes révisions » (seulement les matières qui lui sont assignées), fiche de révision, examen avec correction immédiate, score et fiche envoyée aux parents comme les autres modules.
+- Testé : 145 000 questions, 0 problème ; navigateur 51/51.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Fermer les anciens services : supprimer le projet Supabase (il contient encore 2 comptes), révoquer le jeton.
 2. (fait) Mise en ligne sur GitHub Pages.
