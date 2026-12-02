@@ -199,11 +199,12 @@
 - Test rendu fiable : au niveau Facile, la première situation-problème peut être à choix multiple (le test recharge jusqu'à une question avec démarche).
 - Testé : navigateur 59/59 (4 fois de suite) ; envoi réussi, envoi annulé puis envoyé depuis le rappel, rappel sur l'accueil.
 
-### Étape R : résultats envoyés tout seuls à l'Espace parents — 🔧 code prêt 2026-12-02, configuration Supabase en cours
+### Étape R : résultats envoyés tout seuls à l'Espace parents — ✅ en ligne 2026-12-02 (reste : liens renvoyés aux appareils)
 - Fin de module : le résultat part tout seul (aucun bouton, aucune fenêtre) ; l'enfant voit « ✅ Tes réponses sont arrivées chez tes parents ! » ou, sans Internet, « ⏳ … partiront toutes seules » (renvoi automatique depuis l'accueil).
 - Espace parents → Résultats : « 🔄 Les résultats des enfants arrivent tout seuls. Vérifié à … · N nouveaux résultats reçus » (à l'ouverture, chaque minute, au retour sur la page).
 - Sécurité : résultats chiffrés dans l'appareil (AES-GCM) avec le jeton de famille ; la base ne voit qu'une empreinte et du texte illisible ; table fermée, deux fonctions seulement (`deposer`, `lire`).
 - À faire par le parent : (1) préparer la base avec `supabase/kidsschool.sql` ; (2) donner l'adresse du projet et la clé publishable ; (3) renvoyer une fois les liens d'installation aux enfants et l'invitation à l'autre parent (pour leur donner le jeton de famille).
+- Base préparée par le parent (`supabase/kidsschool.sql`) ; site branché (projet baxwiciijopstxcqbwbh, clé publishable dans le workflow). Vrai test sur le site en ligne avec une famille DÉMO : module fait sur un téléphone → reçu tout seul sur un autre appareil ; contenu illisible dans la base ; lecture directe de la table refusée.
 - Testé avec une boîte simulée : navigateur 59/59 (envoi sans bouton, sans Internet puis retour d'Internet, autre parent et ordinateur qui reçoivent les résultats, contenu illisible dans la boîte).
 
 ### Prochaines étapes — ⏳ en attente de confirmation
