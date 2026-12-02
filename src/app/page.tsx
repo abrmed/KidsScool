@@ -73,7 +73,7 @@ export default function Entree() {
               installation={installation}
               dejaSurAppareil={d.profils.filter((p) => !installation.profils.some((n) => n.id === p.id))}
               onFait={(remplacer) => {
-                installerProfils(installation.parent, installation.profils, remplacer);
+                installerProfils(installation.parent, installation.profils, remplacer, installation.famille);
                 setInstallation(null);
                 history.replaceState(null, "", window.location.pathname);
                 if (installation.pour === "parent") router.push("/parents/");

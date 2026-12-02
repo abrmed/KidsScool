@@ -13,7 +13,8 @@ import { NOMS_NIVEAUX, type Annotation, type Niveau, type Question } from "@/con
 import { afficherScore, bonneReponse, etoiles, evaluer } from "@/lib/correction";
 import { encoderFiche, lienFiche } from "@/lib/fiche";
 import { uniteDeRevision } from "@/lib/revision";
-import { enregistrerResultat, marquerEnvoyees, nouvelId, pointsLecon, useDonnees, type ReponseEleve, type Resultat } from "@/lib/stockage";
+import { deposerEnAttente, synchroActive } from "@/lib/synchro";
+import { enregistrerResultat, lireDonnees, marquerEnvoyees, nouvelId, pointsLecon, useDonnees, type ReponseEleve, type Resultat } from "@/lib/stockage";
 
 export default function PageLecon() {
   return (
@@ -54,6 +55,8 @@ function Lecon() {
   // Défi concentration (lecture, niveau 3 et plus) : on lit tout le texte avant les questions.
   const [lecture, setLecture] = useState<{ tempsLecture: number; defiMemoire: boolean } | null>(null);
   const [envoi, setEnvoi] = useState<"envoyee" | "annulee" | "impossible" | null>(null);
+  /** Envoi automatique vers l'Espace parents (sans bouton). */
+  const [depot, setDepot] = useState<"encours" | "ok" | "attente" | null>(null);
 
   useEffect(() => {
     if (d && (!profil || !trouve || !niveau)) router.replace(profil ? "/accueil/" : "/");
@@ -63,7 +66,7 @@ function Lecon() {
   const { matiere, unite } = trouve;
   const retour = enRevision ? `/revision/?m=${params.get("perso")}` : `/matiere/?m=${matiere.id}`;
 
-  if (resultat) return <EcranFin resultat={resultat} retour={retour} envoi={envoi} />;
+  if (resultat) return <EcranFin resultat={resultat} retour={retour} envoi={envoi} depot={depot} />;
 
   const texteLecon = trouverTexte(questions.find((q) => q.texteId)?.texteId);
   if (texteLecon && niveau >= 3 && !lecture) {
@@ -131,7 +134,16 @@ function Lecon() {
     setReponses(nouvelles);
     if (nouvelles.length === questions.length && !enregistree) {
       const r = pret?.resultat ?? construireResultat(nouvelles);
-      // Envoi automatique aux parents : la fenêtre de partage s'ouvre avec la fiche (le téléphone exige un dernier « Envoyer »).
+      if (synchroActive(d)) {
+        // Envoi automatique : le résultat part tout seul vers l'Espace parents (aucun bouton pour l'enfant).
+        enregistrerResultat(r, etoiles(r.score, r.total));
+        setDepot("encours");
+        deposerEnAttente(lireDonnees()).then((n) => setDepot(n ? "ok" : "attente")).catch(() => setDepot("attente"));
+        setEnregistree(true);
+        setResultat(r);
+        return;
+      }
+      // Sans synchronisation : la fenêtre de partage s'ouvre avec la fiche : la fenêtre de partage s'ouvre avec la fiche (le téléphone exige un dernier « Envoyer »).
       if (pret && typeof navigator !== "undefined" && navigator.share) {
         navigator
           .share({ title: "KidsSchool : fiche de résultats", text: texteFiche(r), url: pret.lien })
@@ -467,7 +479,7 @@ const MESSAGES = [
 const texteFiche = (r: Resultat) =>
   `${r.prenom} a terminé « ${r.uniteTitre} » (niveau ${NOMS_NIVEAUX[r.niveau]}) en ${r.matiereNom} : ${afficherScore(r.score)}/${r.total}. Fiche pour les parents :`;
 
-function EcranFin({ resultat, retour, envoi }: { resultat: Resultat; retour: string; envoi: "envoyee" | "annulee" | "impossible" | null }) {
+function EcranFin({ resultat, retour, envoi, depot }: { resultat: Resultat; retour: string; envoi: "envoyee" | "annulee" | "impossible" | null; depot: "encours" | "ok" | "attente" | null }) {
   const nb = etoiles(resultat.score, resultat.total);
   const msg = MESSAGES[nb];
   const [etat, setEtat] = useState<string | null>(null);
@@ -528,7 +540,11 @@ function EcranFin({ resultat, retour, envoi }: { resultat: Resultat; retour: str
       </p>
 
       <div className="relative flex w-full flex-col gap-3">
-        {envoyee ? (
+        {depot ? (
+          <p role="status" className={`rounded-2xl px-4 py-3 font-bold ${depot === "attente" ? "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-50" : "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"}`}>
+            {depot === "encours" ? "📨 Envoi de tes réponses à tes parents…" : depot === "ok" ? "✅ Tes réponses sont arrivées chez tes parents !" : "⏳ Pas d'Internet pour l'instant : tes réponses partiront toutes seules dès que l'appareil sera connecté."}
+          </p>
+        ) : envoyee ? (
           <p role="status" className="rounded-2xl bg-emerald-100 px-4 py-3 font-bold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">✅ Ta fiche est partie chez tes parents !</p>
         ) : (
           <>
@@ -546,7 +562,7 @@ function EcranFin({ resultat, retour, envoi }: { resultat: Resultat; retour: str
       </div>
 
       {/* Fenêtre de rappel : tant que la fiche n'est pas envoyée (envoi annulé ou impossible), on demande à l'enfant de l'envoyer. */}
-      {!envoyee && !plusTard && envoi !== null && (
+      {!depot && !envoyee && !plusTard && envoi !== null && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="titre-envoi">
           <div className="w-full max-w-md animate-apparaitre rounded-[2rem] bg-surface p-6 text-center shadow-2xl">
             <p className="text-6xl" aria-hidden>📨</p>

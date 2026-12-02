@@ -1,5 +1,6 @@
 "use client";
-// Toutes les données restent dans le navigateur de l'appareil (aucun serveur, aucune base de données).
+// Les données vivent dans le navigateur de l'appareil. Seuls les résultats des modules sont aussi déposés,
+// chiffrés, dans la boîte en ligne de la famille (voir synchro.ts), pour arriver tout seuls dans l'Espace parents.
 import { useSyncExternalStore } from "react";
 import type { Annotation, Commentaire, MatiereId, Niveau, Question } from "@/contenu/types";
 
@@ -85,6 +86,10 @@ export type Donnees = {
   retours: Retour[];
   /** Matières de révision créées par les parents (ex. un examen fait à partir du cahier). */
   revisions?: MatiereRevision[];
+  /** Jeton secret de la famille : identifie et chiffre les résultats envoyés à l'Espace parents. Transmis par les liens d'installation. */
+  famille?: string;
+  /** Espace parents : date (ms) du dernier résultat reçu de la boîte en ligne. */
+  synchroLe?: number;
 };
 
 /** Examen de révision (créé par un parent ou importé). */
@@ -150,6 +155,9 @@ function abonner(f: () => void) {
     window.removeEventListener("storage", surStockage);
   };
 }
+
+/** Données actuelles (hors React). */
+export const lireDonnees = () => lire();
 
 /** Données de l'appareil, ou null pendant le premier rendu (avant lecture du navigateur). */
 export function useDonnees(): Donnees | null {
@@ -222,9 +230,22 @@ export async function codeValide(protege: CodeProtege | null | undefined, code: 
 
 export const formatCodeValide = (code: string, min = 4) => new RegExp(`^\\d{${min},8}$`).test(code);
 
+/** Jeton de famille aléatoire (256 bits). */
+export function nouveauJetonFamille() {
+  let s = "";
+  crypto.getRandomValues(new Uint8Array(32)).forEach((x) => (s += String.fromCharCode(x)));
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** Appareil d'un parent : crée le jeton de famille s'il n'existe pas encore. */
+export function assurerFamille() {
+  if (!lire().famille) modifier((d) => (d.famille ? d : { ...d, famille: nouveauJetonFamille() }));
+  return lire().famille!;
+}
+
 export async function definirCodeParent(code: string) {
   const parent = await protegerCode(code);
-  modifier((d) => ({ ...d, parent }));
+  modifier((d) => ({ ...d, parent, famille: d.famille ?? nouveauJetonFamille() }));
 }
 
 export async function verifierCodeParent(code: string) {
@@ -301,8 +322,10 @@ export function marquerRetourVu(id: string) {
 }
 
 /** Installe sur cet appareil le code parent et les profils reçus par un lien d'installation. */
-export function installerProfils(parent: CodeProtege, profils: Profil[], remplacer = false) {
-  modifier((d) => {
+export function installerProfils(parent: CodeProtege, profils: Profil[], remplacer = false, famille?: string) {
+  modifier((x) => {
+    // Le jeton de la famille (s'il est dans le lien) remplace celui de l'appareil : tous les appareils partagent le même.
+    const d = famille ? { ...x, famille } : x;
     // « remplacer » : on efface les joueurs créés en double sur cet appareil (et leurs résultats).
     if (remplacer) {
       const garder = new Set(profils.map((p) => p.id));

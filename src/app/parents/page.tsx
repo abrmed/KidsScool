@@ -11,9 +11,11 @@ import { trouverTexte } from "@/contenu";
 import { NOMS_NIVEAUX } from "@/contenu/types";
 import { BlocTexte } from "@/components/BlocTexte";
 import { afficherScore } from "@/lib/correction";
+import { recupererResultats, synchroActive } from "@/lib/synchro";
+import { synchroConfiguree } from "@/lib/config";
 import { decoderFiche, encoderInstallation, encoderRetour, lienInstallation, lienRetour } from "@/lib/fiche";
 import {
-  ajouterRetour, changerCodeJoueur, creerRetour, definirCodeParent, enregistrerRevue, estCommentable, formatCodeValide,
+  ajouterRetour, assurerFamille, changerCodeJoueur, lireDonnees, creerRetour, definirCodeParent, enregistrerRevue, estCommentable, formatCodeValide,
   modifier, pointsDe, scoreRevise, useDonnees, verifierCodeParent, type Donnees, type Resultat,
 } from "@/lib/stockage";
 
@@ -137,13 +139,48 @@ function Contenu({ d, onFermer }: { d: Donnees; onFermer: () => void }) {
         ))}
       </nav>
 
-      {onglet === "resultats" && <Resultats d={d} />}
+      {onglet === "resultats" && <><Synchro d={d} /><Resultats d={d} /></>}
       {onglet === "revisions" && <Revisions d={d} />}
       {onglet === "imprimer" && <Impression />}
       {onglet === "importer" && <Importer onFiche={setFicheRecue} />}
       {onglet === "joueurs" && <Joueurs d={d} />}
       {onglet === "reglages" && <Reglages />}
     </Page>
+  );
+}
+
+/** Résultats envoyés automatiquement par les appareils des enfants : vérifiés à l'ouverture, chaque minute et au retour sur la page. */
+function Synchro({ d }: { d: Donnees }) {
+  const actif = synchroActive(d);
+  const [etat, setEtat] = useState<{ quand: number; nouveaux: number } | "erreur" | "encours" | null>(null);
+  useEffect(() => {
+    if (!actif) return;
+    let fini = false;
+    const verifier = async () => {
+      setEtat((e) => (e && e !== "erreur" ? e : "encours"));
+      try {
+        const n = await recupererResultats(lireDonnees());
+        if (!fini) setEtat((e) => ({ quand: Date.now(), nouveaux: (e && typeof e === "object" ? e.nouveaux : 0) + n }));
+      } catch {
+        if (!fini) setEtat("erreur");
+      }
+    };
+    verifier();
+    const minuterie = window.setInterval(verifier, 60_000);
+    const surFocus = () => document.visibilityState === "visible" && verifier();
+    document.addEventListener("visibilitychange", surFocus);
+    return () => { fini = true; window.clearInterval(minuterie); document.removeEventListener("visibilitychange", surFocus); };
+  }, [actif]);
+
+  if (!synchroConfiguree()) return null;
+  return (
+    <p role="status" className="rounded-2xl bg-surface px-4 py-3 text-sm font-semibold ring-1 ring-bordure">
+      {etat === "erreur"
+        ? "⚠️ Impossible de vérifier les nouveaux résultats (pas d'Internet ?). Nouvel essai dans une minute."
+        : etat && typeof etat === "object"
+          ? `🔄 Les résultats des enfants arrivent tout seuls. Vérifié à ${new Date(etat.quand).toLocaleTimeString("fr-CA", { hour: "2-digit", minute: "2-digit" })}${etat.nouveaux ? ` · ${etat.nouveaux} nouveau${etat.nouveaux > 1 ? "x" : ""} résultat${etat.nouveaux > 1 ? "s" : ""} reçu${etat.nouveaux > 1 ? "s" : ""}` : ""}.`
+          : "🔄 Vérification des nouveaux résultats…"}
+    </p>
   );
 }
 
@@ -393,7 +430,7 @@ function Joueurs({ d }: { d: Donnees }) {
                   className="rounded-xl bg-primaire px-3 py-2 text-sm font-bold text-white dark:text-fond"
                   onClick={async () => {
                     if (!d.parent) return;
-                    const lien = lienInstallation(await encoderInstallation({ v: 1, parent: d.parent, profils: [p], pour: "enfant" }));
+                    const lien = lienInstallation(await encoderInstallation({ v: 1, parent: d.parent, profils: [p], pour: "enfant", famille: assurerFamille() }));
                     const texte = `${p.prenom}, voici ton lien pour installer KidsSchool sur ton appareil :`;
                     try {
                       if (navigator.share) { await navigator.share({ title: "KidsSchool : installation", text: texte, url: lien }); setMessage(`Lien d'installation envoyé à ${p.prenom} ✓`); return; }
@@ -438,7 +475,7 @@ function Joueurs({ d }: { d: Donnees }) {
           className={`${boutonPrincipal} min-h-12 text-base`}
           onClick={async () => {
             if (!d.parent) return;
-            const lien = lienInstallation(await encoderInstallation({ v: 1, parent: d.parent, profils: d.profils, pour: "parent" }));
+            const lien = lienInstallation(await encoderInstallation({ v: 1, parent: d.parent, profils: d.profils, pour: "parent", famille: assurerFamille() }));
             const texte = "Voici le lien pour rejoindre notre famille sur KidsSchool (même code parent, mêmes joueurs) :";
             try {
               if (navigator.share) { await navigator.share({ title: "KidsSchool : rejoindre la famille", text: texte, url: lien }); setMessage("Invitation envoyée ✓"); return; }

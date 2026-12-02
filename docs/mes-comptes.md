@@ -1,6 +1,6 @@
 # Mes comptes — aide-mémoire
 
-> 🔄 **Depuis le 2026-11-25, le site n'utilise plus Supabase, Vercel ni Anthropic** (voir `decisions.md`). Supabase est à supprimer.
+> 🔄 **Depuis le 2026-11-25, le site n'utilise plus Vercel ni Anthropic** (voir `decisions.md`). **Supabase revient le 2026-12-02** pour une seule chose : la boîte de dépôt des résultats (chiffrés). Ne pas le supprimer.
 
 > ⚠️ Ce fichier ne contient **aucun mot de passe** et ne doit jamais en contenir.
 > Les mots de passe se gardent dans **1Password**, le gestionnaire de mots de passe de la famille.

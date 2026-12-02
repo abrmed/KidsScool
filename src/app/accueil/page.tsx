@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { Avatar, Chargement, LienRetour, Page } from "@/components/ui";
 import { MATIERES, NIVEAUX } from "@/contenu";
 import { encoderFiche, lienFiche } from "@/lib/fiche";
-import { changerCodeJoueur, codeValide, fichesNonEnvoyees, formatCodeValide, marquerEnvoyees, niveauXp, revisionsDe, serieActuelle, useDonnees, type Profil, type Resultat } from "@/lib/stockage";
+import { deposerEnAttente, synchroActive } from "@/lib/synchro";
+import { changerCodeJoueur, codeValide, fichesNonEnvoyees, formatCodeValide, lireDonnees, marquerEnvoyees, niveauXp, revisionsDe, serieActuelle, useDonnees, type Profil, type Resultat } from "@/lib/stockage";
 import { champ } from "@/components/ui";
 
 const DEGRADES = {
@@ -22,6 +23,15 @@ export default function AccueilEleve() {
   useEffect(() => {
     if (d && !profil) router.replace("/");
   }, [d, profil, router]);
+  // Résultats pas encore partis (pas d'Internet à la fin du module) : on les envoie tout seuls, maintenant et au retour d'Internet.
+  const actif = synchroActive(d);
+  useEffect(() => {
+    if (!actif) return;
+    const envoyer = () => { const x = lireDonnees(); if (x) deposerEnAttente(x).catch(() => {}); };
+    envoyer();
+    window.addEventListener("online", envoyer);
+    return () => window.removeEventListener("online", envoyer);
+  }, [actif]);
   if (!d || !profil) return <Chargement />;
 
   const index = d.profils.indexOf(profil);
@@ -60,7 +70,7 @@ export default function AccueilEleve() {
         </div>
       </section>
 
-      <RappelEnvoi fiches={fichesNonEnvoyees(d, profil.id)} />
+      {!actif && <RappelEnvoi fiches={fichesNonEnvoyees(d, profil.id)} />}
 
       <Link
         href="/messages/"

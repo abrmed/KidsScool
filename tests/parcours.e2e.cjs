@@ -1,5 +1,7 @@
 // Test de bout en bout du site statique (navigateur réel).
-// Usage : npm run build, servir le dossier out/ sur http://localhost:3200 (ou SITE_URL=https://abrmed.github.io/KidsScool), puis :
+// Usage : construire avec une boîte de dépôt fictive
+//   NEXT_PUBLIC_SUPABASE_URL=https://boite-demo.supabase.co NEXT_PUBLIC_SUPABASE_CLE=demo npm run build
+// (la boîte en ligne est SIMULÉE par ce test : aucune donnée n'est envoyée nulle part), servir le dossier out/ sur http://localhost:3200 (ou SITE_URL=https://abrmed.github.io/KidsScool), puis :
 //   node tests/parcours.e2e.cjs <dossier-captures>
 const { chromium, devices } = require("playwright");
 const URL = process.env.SITE_URL || "http://localhost:3200";
@@ -45,6 +47,31 @@ async function faireLecon(p, nombre, { garderRappel = false } = {}) {
   if (!garderRappel) await fermerRappel(p);
 }
 
+/** Boîte de dépôt en ligne SIMULÉE (remplace Supabase pendant le test, même sur le vrai site). */
+const boite = { lignes: [], horsLigne: false, n: 0 };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+async function brancherBoite(ctx) {
+  await ctx.route("**/rest/v1/rpc/**", async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    if (boite.horsLigne) return route.abort("internetdisconnected");
+    const f = req.url().split("/rpc/")[1];
+    const c = JSON.parse(req.postData() || "{}");
+    if (f === "deposer") {
+      if (!boite.lignes.some((l) => l.famille === c.p_famille && l.id === c.p_id)) {
+        boite.lignes.push({ famille: c.p_famille, id: c.p_id, contenu: c.p_contenu, recu_le: new Date(Date.UTC(2026, 0, 1) + ++boite.n * 1000).toISOString() });
+      }
+      return route.fulfill({ status: 204, headers: CORS, body: "" });
+    }
+    if (f === "lire") {
+      const r = boite.lignes.filter((l) => l.famille === c.p_famille && l.recu_le > c.p_apres).map(({ id, contenu, recu_le }) => ({ id, contenu, recu_le }));
+      return route.fulfill({ status: 200, headers: { ...CORS, "Content-Type": "application/json" }, body: JSON.stringify(r) });
+    }
+    return route.fulfill({ status: 404, headers: CORS });
+  });
+}
+const attendre = async (cond, ms = 10000) => { const t = Date.now(); while (!(await cond()) && Date.now() - t < ms) await new Promise((r) => setTimeout(r, 200)); return cond(); };
+
 const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.screenshot({ path: `${S}/${nom}.png`, fullPage: true }); };
 
 (async () => {
@@ -52,6 +79,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   const b = await chromium.launch();
   const tel = devices["iPhone 13"];
   const ctx = await b.newContext({ ...tel, permissions: ["clipboard-read", "clipboard-write"] });
+  await brancherBoite(ctx);
   // En test, on n'attend pas le temps minimum de lecture du « Défi concentration ».
   await ctx.addInitScript(() => { window.__KIDSSCHOOL_TEST = true; });
   const p = await ctx.newPage();
@@ -113,10 +141,10 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
     } else if (/Pourquoi/.test(await valider(p))) explications++;
   }
   await p.waitForSelector("text=Ton score");
-  await p.waitForSelector('[role="dialog"] >> text=Envoie tes résultats à tes parents', { timeout: 5000 }).catch(() => {});
-  ok(await p.isVisible('[role="dialog"] >> text=Envoie tes résultats à tes parents'), "Fin de module : fenêtre « Envoie tes résultats à tes parents » si la fiche n'est pas partie");
-  await capture(p, S, "s5h-rappel-envoi");
-  await p.click('[role="dialog"] >> text=Plus tard');
+  await p.waitForSelector("text=Tes réponses sont arrivées chez tes parents");
+  ok(!(await p.isVisible('[role="dialog"]')) && !(await p.isVisible("text=Envoyer ma fiche")) && boite.lignes.length >= 1, "Fin de module : réponses envoyées toutes seules aux parents (aucun bouton, aucune fenêtre)");
+  ok(!boite.lignes[0].contenu.includes("Démo") && !boite.lignes[0].contenu.includes("reponses"), "Boîte en ligne : les réponses y sont chiffrées (illisibles)");
+  await capture(p, S, "s5h-envoi-automatique");
   const fin = await p.textContent("main");
   ok(/\d(,5)?\/8/.test(fin), "Fin de leçon : le score s'affiche");
   ok(explications === 8, "Correction immédiate : chaque réponse est validée avec une explication (8/8)");
@@ -148,9 +176,6 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await repondreAuHasard(p); await valider(p);
   await p.waitForSelector("text=Ton score"); await fermerRappel(p);
   ok(await p.isVisible("text=Tes parents vont lire tes réponses écrites"), "Fin de lecture : l'élève sait que ses parents vont lire ses réponses");
-  await p.click("text=Copier le lien");
-  await p.waitForSelector("text=Lien copié");
-  const lienLecture = await p.evaluate(() => navigator.clipboard.readText());
 
   // 4b. Défi concentration (niveau Difficile) : lecture d'abord, puis questions sans le texte (défi mémoire)
   await p.goto(URL + "/lecon/?m=francais&u=comprehension&n=4"); await p.waitForSelector("text=Défi concentration");
@@ -197,6 +222,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await p.waitForSelector("text=Lien d'installation de Démo Élève 2 copié");
   const lienInstall = await p.evaluate(() => navigator.clipboard.readText());
   const ctxE = await b.newContext({ ...tel });
+  await brancherBoite(ctxE);
   // Simule la fenêtre de partage du téléphone (Messages, etc.) pour vérifier l'envoi automatique.
   await ctxE.addInitScript(() => {
     window.__partages = [];
@@ -217,18 +243,19 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await pe.click("text=Démo Élève 2"); await pe.fill("#code-secret", "9753"); await pe.click("text=Entrer"); await pe.waitForSelector("text=Mes matières");
   await pe.goto(URL + "/lecon/?m=maths&u=operations&n=2"); await pe.waitForSelector("text=1/8");
   await faireLecon(pe, 8);
-  const partages = await pe.evaluate(() => window.__partages);
-  ok(partages.length === 1 && partages[0].url.includes("/parents/#fiche="), "Fin de module : la fenêtre d'envoi de la fiche s'ouvre automatiquement");
-  ok(await pe.isVisible("text=Ta fiche est partie chez tes parents") && !(await pe.isVisible('[role="dialog"]')), "Fin de module : l'enfant voit que sa fiche est partie (pas de rappel)");
-  // L'enfant ferme la fenêtre d'envoi sans envoyer : le rappel s'affiche, il envoie depuis le rappel
-  await pe.evaluate(() => sessionStorage.setItem("refus", "1"));
-  await pe.goto(URL + "/lecon/?m=maths&u=operations&n=2"); await pe.waitForSelector("text=1/8");
-  await faireLecon(pe, 8, { garderRappel: true });
-  await pe.waitForSelector('[role="dialog"] >> text=pas encore partie');
-  ok(true, "Envoi annulé : la fenêtre de rappel demande d'envoyer les résultats");
-  await pe.click('[role="dialog"] >> text=Envoyer à mes parents'); await pe.waitForSelector("text=Ta fiche est partie chez tes parents");
-  ok((await pe.evaluate(() => window.__partages.length)) === 1 && !(await pe.isVisible('[role="dialog"]')), "Envoi annulé : envoyé depuis la fenêtre de rappel");
+  await pe.waitForSelector("text=Tes réponses sont arrivées chez tes parents");
+  ok((await pe.evaluate(() => window.__partages.length)) === 0 && !(await pe.isVisible('[role="dialog"]')), "Appareil de l'enfant : réponses déposées automatiquement, sans fenêtre d'envoi");
   await capture(pe, S, "s6b-envoi-auto");
+  // Sans Internet : l'enfant est prévenu ; les réponses partent toutes seules au retour d'Internet
+  boite.horsLigne = true;
+  await pe.goto(URL + "/lecon/?m=maths&u=operations&n=2"); await pe.waitForSelector("text=1/8");
+  await faireLecon(pe, 8);
+  await pe.waitForSelector("text=Pas d'Internet pour l'instant");
+  ok(true, "Sans Internet : l'enfant est prévenu que ses réponses partiront plus tard");
+  const avant = boite.lignes.length;
+  boite.horsLigne = false;
+  await pe.goto(URL + "/accueil/"); await pe.waitForSelector("text=Mes matières");
+  ok(await attendre(() => boite.lignes.length === avant + 1) && !(await pe.isVisible("text=pas encore envoyé")), "Retour d'Internet : les réponses en attente partent toutes seules (aucun rappel)");
   await ctxE.close();
 
   // 7b'. Inviter l'autre parent (qui a déjà créé son propre code et un joueur en double)
@@ -236,6 +263,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await p.waitForSelector("text=Lien d'invitation copié");
   const lienParent = await p.evaluate(() => navigator.clipboard.readText());
   const ctxP = await b.newContext({ ...tel });
+  await brancherBoite(ctxP);
   const pp = await ctxP.newPage();
   await pp.goto(URL + "/"); await pp.click("text=Je suis un parent");
   await pp.fill("#code", "1111"); await pp.fill("#code2", "1111"); await pp.click("text=Enregistrer le code");
@@ -247,6 +275,10 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await pp.click("text=Rejoindre la famille"); await pp.waitForSelector("#code");
   await pp.fill("#code", "2468"); await pp.click("text=Ouvrir"); await pp.waitForSelector("text=Corrections détaillées");
   ok(true, "Autre parent : le code parent commun ouvre l'Espace parents");
+  await pp.waitForSelector("text=/Vérifié à/");
+  const statut = await pp.textContent('[role="status"]');
+  ok(/résultats? reçus?/.test(statut) && (await pp.locator("details", { hasText: "Démo Élève 2" }).count()) >= 2, "Autre parent : les résultats faits sur l'appareil de l'enfant arrivent tout seuls");
+  await capture(pp, S, "s7d2-resultats-recus");
   await pp.click("text=🎒 Joueurs");
   const joueurs = await pp.textContent("main");
   ok(joueurs.includes("Démo Élève 2") && !joueurs.includes("Doublon"), "Autre parent : mêmes joueurs, doublon effacé");
@@ -316,11 +348,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(await p.locator("text=Démo Élève 2").count() === 1, "Qui joue ? : les deux enfants apparaissent");
   await p.click("text=Démo Élève >> nth=0"); await p.fill("#code-secret", "1357"); await p.click("text=Entrer");
   await p.waitForSelector("text=nouveau message");
-  ok(await p.isVisible("text=pas encore envoyés à tes parents"), "Accueil : rappel des résultats pas encore envoyés");
-  await capture(p, S, "s8a-rappel-accueil");
-  await p.click("text=Envoyer maintenant"); await p.waitForSelector("text=Lien copié");
-  const tout = await p.evaluate(() => navigator.clipboard.readText());
-  ok((tout.match(/#fiche=/g) || []).length >= 2 && !(await p.isVisible("text=pas encore envoyé")), "Accueil : toutes les fiches envoyées en un seul message");
+  ok(!(await p.isVisible("text=pas encore envoyé")), "Accueil : aucun rappel d'envoi (tout part automatiquement)");
   await p.click("text=nouveau message"); await p.waitForSelector("text=Messages de mes parents");
   await p.locator("article button").first().click();
   const msg = await p.textContent("main");
@@ -349,16 +377,18 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await p.waitForSelector("text=Mes matières");
   ok(true, "Le nouveau code de l'enfant fonctionne");
 
-  // 10. Autre appareil (téléphone du parent) : fiche reçue, puis commentaires renvoyés par lien
+  // 10. Ordinateur d'un parent : la lecture arrive toute seule avec sa correction, puis commentaires renvoyés par lien
   const ctx2 = await b.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] });
+  await brancherBoite(ctx2);
   const p2 = await ctx2.newPage();
-  await p2.goto(lienLecture);
-  await p2.waitForSelector("text=Réservé à un parent");
-  await p2.fill("#code", "2468"); await p2.fill("#code2", "2468"); await p2.click("text=Enregistrer le code");
-  await p2.waitForSelector("text=Fiche reçue");
-  ok((await p2.textContent("main")).includes("Réponse donnée"), "Fiche ouverte sur un autre appareil : correction visible");
+  await p2.goto(lienParent); await p2.waitForSelector("text=Bienvenue dans la famille");
+  await p2.click("text=Rejoindre la famille"); await p2.waitForSelector("#code");
+  await p2.fill("#code", "2468"); await p2.click("text=Ouvrir"); await p2.waitForSelector("text=/Vérifié à/");
+  const det2 = p2.locator("details", { hasText: "Compréhension de texte" }).first();
+  await det2.locator("summary").first().click();
+  ok((await det2.textContent()).includes("Réponse donnée"), "Ordinateur d'un parent : la lecture faite ailleurs est arrivée avec sa correction");
   await capture(p2, S, "s9-fiche-ordi");
-  await p2.locator("button", { hasText: "Envoyer à" }).first().click();
+  await det2.locator("button", { hasText: "Envoyer à" }).first().click();
   await p2.waitForSelector("text=Lien copié");
   const lienRetour = await p2.evaluate(() => navigator.clipboard.readText());
   await p.goto(lienRetour); await p.waitForSelector("text=Nouveau message reçu");
