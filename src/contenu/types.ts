@@ -90,11 +90,17 @@ export type Matiere = {
   slogan: string;
   unites: Unite[];
   /** Parcours progressif : chaque étape mélange toutes les unités, de plus en plus difficile. */
-  parcours?: Etape[];
+  parcours?: ConfigParcours;
 };
 
-/** Étape d'un parcours : niveau affiché, niveau du contenu, texte de lecture et activités (identifiants d'unités, dans l'ordre). */
-export type Etape = { numero: number; niveau: Niveau; contenu: Niveau; texteId: string; activites: string[] };
+/** Parcours sans fin : textes de lecture possibles et autres activités de chaque étape. */
+export type ConfigParcours = { lectures: { uniteId: string; texteId: string; niveau: Niveau }[]; activites: string[] };
+
+/** Étape d'un parcours : difficulté (contenu 1 à 5), texte de lecture et activités (identifiants d'unités, dans l'ordre). */
+export type Etape = { numero: number; contenu: Niveau; lecture?: { uniteId: string; texteId: string }; activites: string[] };
+
+/** Étape commencée par un élève, avec le résultat de chaque activité faite. */
+export type EtapeFaite = Etape & { faites: Record<string, { score: number; total: number; etoiles: number }> };
 
 /** Couleurs de surligneur. */
 export type CouleurSurligneur = "jaune" | "vert" | "rose";

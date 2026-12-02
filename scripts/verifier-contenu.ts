@@ -3,8 +3,9 @@
 // Usage : npx tsx scripts/verifier-contenu.ts
 import { MATIERES, NIVEAUX_CONTENU as NIVEAUX, QUESTIONS_PAR_LECON, trouverTexte } from "../src/contenu";
 import { creerHasard } from "../src/contenu/outils";
+import { prochaineEtape, reussite } from "../src/contenu/parcours";
 import { bonneReponse, estCorrecte, evaluer } from "../src/lib/correction";
-import type { QuestionDictee, QuestionRedaction } from "../src/contenu/types";
+import type { EtapeFaite, QuestionDictee, QuestionRedaction } from "../src/contenu/types";
 
 let erreurs = 0;
 let verifiees = 0;
@@ -48,15 +49,33 @@ cas("rédaction 1 idée sur 2 = ½ + commentaire", (() => { const e = evaluer(re
 cas("rédaction complète = 1", evaluer(red, "Le castor construit des barrages qui aident les animaux.").points === 1);
 cas("rédaction sans accents reconnue", evaluer(red, "Le castor fait des BARRAGES pour les animaux.").points === 1);
 
-// Parcours : chaque étape a un texte qui appartient bien à son unité de lecture, et des activités qui existent.
-for (const m of MATIERES) for (const e of m.parcours ?? []) {
-  if (!trouverTexte(e.texteId)) signaler(`Parcours ${m.id} étape ${e.numero} : texte inconnu ${e.texteId}`);
-  for (const uid of e.activites) {
-    const u = m.unites.find((x) => x.id === uid);
-    if (!u) { signaler(`Parcours ${m.id} étape ${e.numero} : unité inconnue ${uid}`); continue; }
-    const qs = u.produireTexte ? u.produireTexte(e.texteId, 8, () => 0.3) : u.produire(e.contenu, 8, () => 0.3);
-    if (!qs.length || (u.produireTexte && qs.some((q) => q.texteId !== e.texteId))) signaler(`Parcours ${m.id} étape ${e.numero} : ${uid} mal construit`);
+// Parcours sans fin : 60 étapes simulées (élève fort, puis faible) ; chaque étape a ses 6 activités et un texte valide,
+// la difficulté reste entre 1 et 5, monte à 80 % et plus, descend sous 50 %, et le roman se lit dans l'ordre.
+for (const m of MATIERES) if (m.parcours) {
+  const hist: EtapeFaite[] = [];
+  for (let k = 0; k < 60; k++) {
+    const e = prochaineEtape(m.parcours, hist);
+    const ou = `Parcours ${m.id} étape ${e.numero}`;
+    if (e.activites.length !== 6) signaler(`${ou} : ${e.activites.length} activités`);
+    if (!e.lecture || !trouverTexte(e.lecture.texteId)) signaler(`${ou} : texte manquant`);
+    for (const uid of e.activites) {
+      const u = m.unites.find((x) => x.id === uid);
+      if (!u) { signaler(`${ou} : unité inconnue ${uid}`); continue; }
+      const qs = u.produireTexte && e.lecture ? u.produireTexte(e.lecture.texteId, 8, () => 0.3) : u.produire(e.contenu, 8, () => 0.3);
+      if (!qs.length || (u.produireTexte && qs.some((q) => q.texteId !== e.lecture?.texteId))) signaler(`${ou} : ${uid} mal construit`);
+    }
+    const prec = hist[hist.length - 1];
+    if (prec) {
+      const attendu = Math.min(5, Math.max(1, prec.contenu + (reussite(prec) >= 0.8 ? 1 : reussite(prec) < 0.5 ? -1 : 0)));
+      if (e.contenu !== attendu) signaler(`${ou} : difficulté ${e.contenu} au lieu de ${attendu}`);
+    }
+    const taux = k < 25 ? 1 : k < 45 ? 0.3 : 0.65; // fort, faible, moyen
+    hist.push({ ...e, faites: Object.fromEntries(e.activites.map((u) => [u, { score: 8 * taux, total: 8, etoiles: 2 }])) });
   }
+  const chapitres = hist.map((e) => e.lecture?.texteId).filter((t) => t?.startsWith("phare-"));
+  if (chapitres.join() !== ["phare-1", "phare-2", "phare-3", "phare-4", "phare-5"].join()) signaler(`Parcours ${m.id} : chapitres du roman ${chapitres.join()}`);
+  if (Math.max(...hist.map((e) => e.contenu)) !== 5 || Math.min(...hist.slice(25).map((e) => e.contenu)) !== 1) signaler(`Parcours ${m.id} : la difficulté ne s'adapte pas`);
+  if (new Set(hist.map((e) => e.lecture?.texteId)).size < 15) signaler(`Parcours ${m.id} : trop peu de textes différents`);
 }
 
 console.log(`${verifiees} questions vérifiées, ${erreurs} problème(s).`);

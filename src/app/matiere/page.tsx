@@ -1,13 +1,15 @@
 "use client";
-// Chemin d'apprentissage d'une matière (style Duolingo) : parcours progressif (étapes qui mélangent tout),
+// Chemin d'apprentissage d'une matière (style Duolingo) : parcours sans fin et adaptatif (étapes qui mélangent tout),
 // puis entraînement libre par unité (3 niveaux à débloquer).
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { Chargement, LienRetour, Page } from "@/components/ui";
-import { NIVEAUX, etatParcours, trouverMatiere, trouverTexte, trouverUnite } from "@/contenu";
-import { NOMS_NIVEAUX, type Matiere, type Niveau } from "@/contenu/types";
-import { useDonnees } from "@/lib/stockage";
+import { NIVEAUX, trouverMatiere, trouverTexte, trouverUnite } from "@/contenu";
+import { reussite } from "@/contenu/parcours";
+import { parcoursDe } from "@/lib/parcours";
+import { NOMS_NIVEAUX, type EtapeFaite, type Matiere, type Niveau } from "@/contenu/types";
+import { useDonnees, type Donnees } from "@/lib/stockage";
 
 const BANNIERES = {
   bleu: "from-sky-500 to-blue-700",
@@ -55,7 +57,7 @@ function Chemin() {
         </div>
       </header>
 
-      {matiere.parcours && <Parcours matiere={matiere} progression={progression} />}
+      {matiere.parcours && <Parcours matiere={matiere} d={d} profilId={profil.id} />}
 
       {matiere.parcours ? (
         <details className="rounded-3xl bg-surface p-4 ring-1 ring-bordure">
@@ -121,78 +123,89 @@ function Chemin() {
 
 const ICONES_ACTIVITE: Record<string, string> = { comprehension: "📖", roman: "🏝️", classiques: "📜" };
 
-/** Parcours : étapes de plus en plus difficiles ; chaque étape contient toutes les activités, à faire dans l'ordre. */
-function Parcours({ matiere, progression }: { matiere: Matiere; progression: Record<string, Partial<Record<Niveau, number>>> }) {
-  const { etapes, courante } = etatParcours(matiere, progression);
-  const fini = courante >= etapes.length;
+const NOMS_DIFFICULTE: Record<Niveau, string> = { 1: "Très facile", 2: "Facile", 3: "Intermédiaire", 4: "Difficile", 5: "Très difficile" };
+const jauge = (n: Niveau) => "●".repeat(n) + "○".repeat(5 - n);
+
+/** Parcours sans fin : chaque étape contient toutes les activités, dans l'ordre ; la difficulté s'adapte aux points. */
+function Parcours({ matiere, d, profilId }: { matiere: Matiere; d: Donnees; profilId: string }) {
+  const etapes = parcoursDe(d, profilId, matiere);
+  const courante = etapes[etapes.length - 1];
+  const terminees = etapes.slice(0, -1).reverse();
+  const precedente = terminees[0];
+  const activites = (e: EtapeFaite, toutOuvert: boolean) => (
+    <ul className="mt-3 flex flex-col gap-2">
+      {e.activites.map((uid, k) => {
+        const u = trouverUnite(matiere.id, uid)?.unite;
+        if (!u) return null;
+        const faite = e.faites[uid];
+        const dispo = toutOuvert || k === 0 || !!e.faites[e.activites[k - 1]];
+        const texte = u.produireTexte && e.lecture ? trouverTexte(e.lecture.texteId) : null;
+        const titre = texte ? `${u.titre} : ${texte.titre}` : u.titre;
+        const contenu = (
+          <>
+            <span aria-hidden className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl ${faite ? "bg-emerald-100 dark:bg-emerald-950" : dispo ? `bg-linear-to-br text-white ${BULLES[matiere.couleur]}` : "bg-bordure"}`}>
+              {!dispo ? "🔒" : faite ? "✓" : ICONES_ACTIVITE[uid] ?? u.icone}
+            </span>
+            <span className="flex-1 font-bold leading-tight">{titre}</span>
+            {faite && <span aria-label={`${faite.etoiles} étoile(s) sur 3`} className="shrink-0 text-sm">{[1, 2, 3].map((x) => (x <= faite.etoiles ? "⭐" : "☆")).join("")}</span>}
+          </>
+        );
+        return (
+          <li key={uid}>
+            {dispo ? (
+              <Link href={`/lecon/?m=${matiere.id}&u=${uid}&p=${e.numero}`} className={`flex min-h-14 items-center gap-3 rounded-2xl px-3 py-2 ring-1 ring-bordure hover:bg-primaire-doux ${!faite ? "bg-primaire-doux/60" : ""}`}>
+                {contenu}
+              </Link>
+            ) : (
+              <span aria-disabled className="flex min-h-14 items-center gap-3 rounded-2xl px-3 py-2 opacity-60 ring-1 ring-bordure">{contenu}</span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+  const message = !precedente
+    ? "Bienvenue ! On commence au niveau Facile. Ensuite, la difficulté s'adapte à tes points."
+    : courante.contenu > precedente.contenu
+      ? `🚀 Bravo ! ${Math.round(reussite(precedente) * 100)} % à l'étape ${precedente.numero} : la difficulté monte.`
+      : courante.contenu < precedente.contenu
+        ? `💪 ${Math.round(reussite(precedente) * 100)} % à l'étape ${precedente.numero} : on pratique un peu plus facile, puis ça remontera.`
+        : `👍 ${Math.round(reussite(precedente) * 100)} % à l'étape ${precedente.numero} : on reste au même niveau. Vise 80 % pour monter !`;
   return (
     <section aria-labelledby="titre-parcours" className="flex flex-col gap-3">
       <div className={`relative overflow-hidden rounded-3xl bg-linear-to-br p-5 text-white shadow-lg ${BANNIERES[matiere.couleur]}`}>
         <span aria-hidden className="absolute -right-1 -top-2 text-6xl opacity-90">🧭</span>
         <h2 id="titre-parcours" className="text-2xl font-semibold">Mon parcours</h2>
         <p className="text-sm font-semibold opacity-90">
-          {etapes.length} étapes. Chaque étape contient une lecture, une dictée, des homophones, de la conjugaison, des accords et du vocabulaire. Ça devient de plus en plus difficile !
+          Un parcours sans fin. Chaque étape contient une lecture, une dictée, des homophones, de la conjugaison, des accords et du vocabulaire. Plus tu as de points, plus ça devient difficile !
         </p>
-        <p className="mt-2 font-bold">{fini ? "🏆 Parcours terminé, bravo !" : `Étape ${courante + 1} sur ${etapes.length}`}</p>
       </div>
-      <ol className="flex flex-col gap-3">
-        {etapes.map(({ etape, etoiles, faite }, i) => {
-          const ouverte = i <= courante;
-          const nouveauNiveau = i === 0 || etapes[i - 1].etape.niveau !== etape.niveau;
-          const total = etoiles.reduce<number>((t, x) => t + (x ?? 0), 0);
-          const activites = (
-            <ul className="mt-3 flex flex-col gap-2">
-              {etape.activites.map((uid, k) => {
-                const u = trouverUnite(matiere.id, uid)?.unite;
-                if (!u) return null;
-                const faiteA = etoiles[k] !== undefined;
-                const dispo = k === 0 || etoiles[k - 1] !== undefined || faite;
-                const texte = u.produireTexte ? trouverTexte(etape.texteId) : null;
-                const titre = texte ? `${u.titre} : ${texte.titre}` : u.titre;
-                const contenu = (
-                  <>
-                    <span aria-hidden className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl ${faiteA ? "bg-emerald-100 dark:bg-emerald-950" : dispo ? `bg-linear-to-br text-white ${BULLES[matiere.couleur]}` : "bg-bordure"}`}>
-                      {!dispo ? "🔒" : faiteA ? "✓" : ICONES_ACTIVITE[uid] ?? u.icone}
-                    </span>
-                    <span className="flex-1 font-bold leading-tight">{titre}</span>
-                    {faiteA && <span aria-label={`${etoiles[k]} étoile(s) sur 3`} className="shrink-0 text-sm">{[1, 2, 3].map((x) => (x <= (etoiles[k] ?? 0) ? "⭐" : "☆")).join("")}</span>}
-                  </>
-                );
-                return (
-                  <li key={uid}>
-                    {dispo ? (
-                      <Link href={`/lecon/?m=${matiere.id}&u=${uid}&p=${etape.numero}`} className={`flex min-h-14 items-center gap-3 rounded-2xl px-3 py-2 ring-1 ring-bordure hover:bg-primaire-doux ${!faiteA ? "bg-primaire-doux/60" : ""}`}>
-                        {contenu}
-                      </Link>
-                    ) : (
-                      <span aria-disabled className="flex min-h-14 items-center gap-3 rounded-2xl px-3 py-2 opacity-60 ring-1 ring-bordure">{contenu}</span>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          );
-          return (
-            <li key={etape.numero} id={`etape-${etape.numero}`}>
-              {nouveauNiveau && <h3 className="mb-2 mt-2 text-lg font-bold text-texte-doux">Niveau {NOMS_NIVEAUX[etape.niveau]}</h3>}
-              {!ouverte ? (
-                <p className="flex items-center gap-3 rounded-3xl bg-surface p-4 font-bold opacity-70 ring-1 ring-bordure">🔒 Étape {etape.numero}</p>
-              ) : faite ? (
-                <details className="rounded-3xl bg-surface p-4 ring-1 ring-bordure">
-                  <summary className="cursor-pointer font-bold">✅ Étape {etape.numero} · {total} ⭐ sur {etoiles.length * 3}</summary>
-                  {activites}
+      <div className="rounded-3xl bg-surface p-4 shadow-md ring-2 ring-primaire">
+        <p className="text-xl font-bold">👉 Étape {courante.numero}</p>
+        <p className="font-bold">
+          Difficulté <span aria-hidden className="tracking-widest">{jauge(courante.contenu)}</span> {courante.contenu}/5 · {NOMS_DIFFICULTE[courante.contenu]}
+        </p>
+        <p className="mt-1 text-sm font-semibold text-texte-doux">{message}</p>
+        <p className="mt-1 text-sm font-semibold text-texte-doux">{Object.keys(courante.faites).length} activité(s) sur {courante.activites.length} faite(s)</p>
+        <div id={`etape-${courante.numero}`}>{activites(courante, false)}</div>
+      </div>
+      {terminees.length > 0 && (
+        <details className="rounded-3xl bg-surface p-4 ring-1 ring-bordure">
+          <summary className="cursor-pointer font-bold">✅ Étapes terminées ({terminees.length})</summary>
+          <ul className="mt-3 flex flex-col gap-3">
+            {terminees.map((e) => (
+              <li key={e.numero}>
+                <details>
+                  <summary className="cursor-pointer font-semibold">
+                    Étape {e.numero} · {NOMS_DIFFICULTE[e.contenu]} · {Math.round(reussite(e) * 100)} % · {Object.values(e.faites).reduce((t, x) => t + x.etoiles, 0)} ⭐
+                  </summary>
+                  {activites(e, true)}
                 </details>
-              ) : (
-                <div className="rounded-3xl bg-surface p-4 shadow-md ring-2 ring-primaire">
-                  <p className="text-xl font-bold">👉 Étape {etape.numero}</p>
-                  <p className="text-sm font-semibold text-texte-doux">{etoiles.filter((x) => x !== undefined).length} activité(s) sur {etoiles.length} faite(s)</p>
-                  {activites}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   );
 }

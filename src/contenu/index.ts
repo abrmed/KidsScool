@@ -4,7 +4,7 @@ import { CATALOGUE_LECTURE, CONSIGNES_ANNOTATION, TEXTES, compterMots, pagesEsti
 
 export { CATALOGUE_LECTURE, CONSIGNES_ANNOTATION, compterMots, pagesEstimees };
 import { maths } from "./maths";
-import type { Etape, Matiere, MatiereId, Niveau, Unite } from "./types";
+import type { Matiere, MatiereId, Niveau, Unite } from "./types";
 
 export const MATIERES: Matiere[] = [anglais, francais, maths];
 /** Niveaux proposés à l'élève (décision du 2026-12-02) : Facile, Intermédiaire, Difficile. */
@@ -21,30 +21,6 @@ export function niveauContenu(niveau: Niveau, uniteId: string, hasard: () => num
 /** Niveau montré pour un contenu (catalogue d'impression). */
 export const niveauAffiche = (n: Niveau): Niveau => (n <= 2 ? 2 : n === 3 ? 3 : 4);
 export const QUESTIONS_PAR_LECON = 8;
-
-/** Clé de progression d'une activité du parcours. */
-export const cleParcours = (matiere: string, etape: number, uniteId: string) => `${matiere}/parcours/${etape}/${uniteId}`;
-
-/** État du parcours : activités faites (étoiles) ; l'étape suivante s'ouvre quand toutes les activités de la précédente sont faites. */
-export function etatParcours(matiere: Matiere, progression: Record<string, Partial<Record<Niveau, number>>>) {
-  const etapes = (matiere.parcours ?? []).map((e) => {
-    const etoiles = e.activites.map((u) => progression[cleParcours(matiere.id, e.numero, u)]?.[e.niveau]);
-    return { etape: e, etoiles, faite: etoiles.every((x) => x !== undefined) };
-  });
-  const courante = etapes.findIndex((x) => !x.faite);
-  return { etapes, courante: courante === -1 ? etapes.length : courante };
-}
-
-/** Activité suivante du parcours (même étape, sinon première activité de l'étape suivante). */
-export function activiteSuivante(matiere: Matiere, etape: number, uniteId: string): { etape: Etape; uniteId: string } | null {
-  const liste = matiere.parcours ?? [];
-  const e = liste.find((x) => x.numero === etape);
-  if (!e) return null;
-  const i = e.activites.indexOf(uniteId);
-  if (i >= 0 && i < e.activites.length - 1) return { etape: e, uniteId: e.activites[i + 1] };
-  const prochaine = liste.find((x) => x.numero === etape + 1);
-  return prochaine ? { etape: prochaine, uniteId: prochaine.activites[0] } : null;
-}
 
 export const trouverMatiere = (id: string | null) => MATIERES.find((m) => m.id === id) ?? null;
 

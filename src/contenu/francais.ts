@@ -1,8 +1,8 @@
 // Français — 2e secondaire (PFEQ). Questions originales écrites pour KidsSchool.
 import { uniteDictee } from "./dictee";
-import { uniteClassiques, uniteComprehension, uniteRoman } from "./lecture";
+import { CATALOGUE_LECTURE, uniteClassiques, uniteComprehension, uniteRoman } from "./lecture";
 import { uniteBanque } from "./outils";
-import { PARCOURS_FRANCAIS } from "./parcours";
+import { AUTRES_ACTIVITES_FRANCAIS } from "./parcours";
 import type { Matiere, QuestionBanque } from "./types";
 
 const c = (niveau: QuestionBanque["niveau"], enonce: string, bonne: string, autres: string[], explication: string, consigne = "Choisis le bon mot"): QuestionBanque =>
@@ -120,5 +120,8 @@ export const francais: Matiere = {
     uniteBanque({ id: "accords", titre: "Accords", icone: "🧩", description: "Adjectifs, pluriels, participes passés" }, accords),
     uniteBanque({ id: "vocabulaire", titre: "Vocabulaire et phrases", icone: "💬", description: "Synonymes, expressions, phrases" }, vocabulaire),
   ],
-  parcours: PARCOURS_FRANCAIS,
+  parcours: {
+    lectures: CATALOGUE_LECTURE.map((f) => ({ uniteId: f.uniteId, texteId: f.texte.id, niveau: f.niveau })),
+    activites: AUTRES_ACTIVITES_FRANCAIS,
+  },
 };

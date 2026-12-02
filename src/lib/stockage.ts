@@ -2,7 +2,7 @@
 // Les données vivent dans le navigateur de l'appareil. Seuls les résultats des modules sont aussi déposés,
 // chiffrés, dans la boîte en ligne de la famille (voir synchro.ts), pour arriver tout seuls dans l'Espace parents.
 import { useSyncExternalStore } from "react";
-import type { Annotation, Commentaire, MatiereId, Niveau, Question } from "@/contenu/types";
+import type { Annotation, Commentaire, Etape, EtapeFaite, MatiereId, Niveau, Question } from "@/contenu/types";
 
 export type CodeProtege = { sel: string; empreinte: string };
 /** Un joueur. « code » : code secret de l'enfant (empreinte seulement, jamais le code lui-même). */
@@ -92,6 +92,8 @@ export type Donnees = {
   famille?: string;
   /** Espace parents : date (ms) du dernier résultat reçu de la boîte en ligne. */
   synchroLe?: number;
+  /** Parcours sans fin : étapes commencées, par enfant puis par matière. */
+  parcours?: Record<string, Record<string, EtapeFaite[]>>;
 };
 
 /** Examen de révision (créé par un parent ou importé). */
@@ -180,13 +182,26 @@ export function marquerEnvoyees(ids: string[]) {
   modifier((d) => ({ ...d, resultats: d.resultats.map((r) => (ids.includes(r.id) ? { ...r, envoi: "fait" as const } : r)) }));
 }
 
-export function enregistrerResultat(r: Resultat, etoilesGagnees: number) {
+/** Enregistre un résultat. Dans le parcours (« etape »), l'activité est notée dans l'étape (créée au besoin). */
+export function enregistrerResultat(r: Resultat, etoilesGagnees: number, etape?: Etape) {
   modifier((d) => {
-    const cle = r.parcours ? `${r.matiere}/parcours/${r.parcours}/${r.uniteId}` : `${r.matiere}/${r.uniteId}`;
     const prog = { ...(d.progression[r.profilId] ?? {}) };
-    const unite = { ...(prog[cle] ?? {}) };
-    unite[r.niveau] = Math.max(unite[r.niveau] ?? 0, etoilesGagnees);
-    prog[cle] = unite;
+    let parcours = d.parcours;
+    if (etape) {
+      const etapes = [...(d.parcours?.[r.profilId]?.[r.matiere] ?? [])];
+      const i = etapes.findIndex((e) => e.numero === etape.numero);
+      const e: EtapeFaite = i >= 0 ? etapes[i] : { ...etape, faites: {} };
+      const avant = e.faites[r.uniteId];
+      const faite = !avant || etoilesGagnees >= avant.etoiles ? { score: r.score, total: r.total, etoiles: etoilesGagnees } : avant;
+      const nouvelle = { ...e, faites: { ...e.faites, [r.uniteId]: faite } };
+      if (i >= 0) etapes[i] = nouvelle; else etapes.push(nouvelle);
+      parcours = { ...d.parcours, [r.profilId]: { ...d.parcours?.[r.profilId], [r.matiere]: etapes } };
+    } else {
+      const cle = `${r.matiere}/${r.uniteId}`;
+      const unite = { ...(prog[cle] ?? {}) };
+      unite[r.niveau] = Math.max(unite[r.niveau] ?? 0, etoilesGagnees);
+      prog[cle] = unite;
+    }
 
     const aujourdHui = jourLocal(r.fin);
     const hier = jourLocal(r.fin - 86_400_000);
@@ -197,6 +212,7 @@ export function enregistrerResultat(r: Resultat, etoilesGagnees: number) {
     return {
       ...d,
       progression: { ...d.progression, [r.profilId]: prog },
+      ...(parcours ? { parcours } : {}),
       xp: { ...d.xp, [r.profilId]: (d.xp[r.profilId] ?? 0) + pointsLecon(r) },
       serie: { ...d.serie, [r.profilId]: serie },
       resultats: [r, ...d.resultats].slice(0, MAX_RESULTATS),

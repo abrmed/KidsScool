@@ -220,10 +220,12 @@
 - Français → « 📜 Grands classiques » : Facile = trois fables de La Fontaine (vers par vers) ; Intermédiaire = La chèvre de monsieur Seguin (Daudet) ; Difficile = La Parure (Maupassant). Textes intégraux de Wikisource, 10 questions + 2 réponses écrites originales par texte, dans le catalogue d'impression.
 - Testé : navigateur 60/60.
 
-### Étape V : parcours progressif de Français — ✅ publié 2026-12-02, ⏳ à confirmer par le parent
-- Français → « 🧭 Mon parcours » : 12 étapes ; chacune contient lecture (roman dans l'ordre des chapitres, textes, grands classiques), dictée, homophones, conjugaison, accords, vocabulaire, une activité à la fois ; difficulté qui monte (contenu 1 → 5).
-- Grands classiques confirmés par le parent (« oui ça fonctionne »).
-- Testé : 153 000 questions, 0 problème ; navigateur 64/64.
+### Étape V : parcours de Français sans fin et adaptatif — ✅ publié 2026-12-02, ⏳ à confirmer par le parent
+- Première version (12 étapes fixes) refusée par le parent : « je veux que ce soit d'une façon continue ».
+- Français → « 🧭 Mon parcours » : étapes sans fin ; chacune contient les 6 activités (lecture, dictée, homophones, conjugaison, accords, vocabulaire), une à la fois.
+- Difficulté de 1 à 5 (départ 2) : 80 % et plus à une étape → la suivante monte ; moins de 50 % → elle descend ; sinon elle reste. Bilan affiché à la fin de chaque étape.
+- Lecture : roman dans l'ordre des chapitres, textes de compréhension et grands classiques, en rotation, le plus proche du niveau.
+- Testé : 153 000 questions + 60 étapes simulées, 0 problème ; navigateur 70/70 (étape 1 complète, bilan, étape 2).
 
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.

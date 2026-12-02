@@ -7,11 +7,13 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { BlocTexte } from "@/components/BlocTexte";
 import { Dictee } from "@/components/Dictee";
 import { Chargement, boutonPrincipal, boutonSecondaire, champ } from "@/components/ui";
-import { CONSIGNES_ANNOTATION, QUESTIONS_PAR_LECON, activiteSuivante, compterMots, estNiveau, trouverTexte, trouverUnite, niveauContenu } from "@/contenu";
+import { CONSIGNES_ANNOTATION, QUESTIONS_PAR_LECON, compterMots, estNiveau, niveauAffiche, trouverTexte, trouverUnite, niveauContenu } from "@/contenu";
 import { creerHasard, melanger } from "@/contenu/outils";
 import { NOMS_NIVEAUX, type Annotation, type Niveau, type Question } from "@/contenu/types";
 import { afficherScore, bonneReponse, etoiles, evaluer } from "@/lib/correction";
 import { encoderFiche, lienFiche } from "@/lib/fiche";
+import { activiteSuivante, parcoursDe } from "@/lib/parcours";
+import { niveauSuivant, reussite } from "@/contenu/parcours";
 import { uniteDeRevision } from "@/lib/revision";
 import { deposerEnAttente, synchroActive } from "@/lib/synchro";
 import { enregistrerResultat, lireDonnees, marquerEnvoyees, nouvelId, pointsLecon, useDonnees, type ReponseEleve, type Resultat } from "@/lib/stockage";
@@ -34,11 +36,12 @@ function Lecon() {
   // Mémorisé : l'ordre des questions ne doit pas changer pendant la leçon.
   const revision = useMemo(() => (enRevision ? uniteDeRevision(d, persoId, examenId) : null), [enRevision, d, persoId, examenId]);
   const trouve = enRevision ? revision : trouverUnite(params.get("m"), params.get("u"));
-  // Parcours progressif (…&p=étape) : niveau, contenu et texte fixés par l'étape.
-  const etape = !enRevision && trouve && params.get("p")
-    ? trouve.matiere.parcours?.find((e) => e.numero === Number(params.get("p")) && e.activites.includes(trouve.unite.id)) ?? null
+  const profilId = d?.profilActif ?? "";
+  // Parcours sans fin (…&p=étape) : difficulté et texte fixés par l'étape.
+  const etape = d && !enRevision && trouve && params.get("p")
+    ? parcoursDe(d, profilId, trouve.matiere).find((e) => e.numero === Number(params.get("p")) && e.activites.includes(trouve.unite.id)) ?? null
     : null;
-  const n = enRevision ? 3 : etape ? etape.niveau : Number(params.get("n"));
+  const n = enRevision ? 3 : etape ? niveauAffiche(etape.contenu) : Number(params.get("n"));
   const niveau: Niveau | null = estNiveau(n) ? n : null;
   const profil = d?.profils.find((p) => p.id === d.profilActif);
 
@@ -49,7 +52,7 @@ function Lecon() {
     if (!trouve || !niveau) return [];
     const hasard = creerHasard(graine);
     const nombre = trouve.unite.nombreQuestions ?? QUESTIONS_PAR_LECON;
-    if (etape) return trouve.unite.produireTexte ? trouve.unite.produireTexte(etape.texteId, nombre, hasard) : trouve.unite.produire(etape.contenu, nombre, hasard);
+    if (etape) return trouve.unite.produireTexte && etape.lecture ? trouve.unite.produireTexte(etape.lecture.texteId, nombre, hasard) : trouve.unite.produire(etape.contenu, nombre, hasard);
     const contenu = enRevision ? niveau : niveauContenu(niveau, trouve.unite.id, hasard);
     return trouve.unite.produire(contenu, nombre, hasard);
   }, [trouve, niveau, graine, enRevision, etape]);
@@ -72,9 +75,16 @@ function Lecon() {
   const { matiere, unite } = trouve;
   const retour = enRevision ? `/revision/?m=${params.get("perso")}` : `/matiere/?m=${matiere.id}`;
 
-  const prochaine = etape ? activiteSuivante(matiere, etape.numero, unite.id) : null;
-  const suivant = prochaine ? `/lecon/?m=${matiere.id}&u=${prochaine.uniteId}&p=${prochaine.etape.numero}` : undefined;
-  if (resultat) return <EcranFin resultat={resultat} retour={retour} envoi={envoi} depot={depot} suivant={suivant} />;
+  const prochaine = etape && resultat ? activiteSuivante(d, profil.id, matiere, etape.numero, unite.id) : null;
+  const suivant = prochaine ? `/lecon/?m=${matiere.id}&u=${prochaine.uniteId}&p=${prochaine.numero}` : undefined;
+  // Fin d'une étape : bilan et difficulté de la prochaine étape (selon les points).
+  const etapeFinie = etape && resultat ? parcoursDe(d, profil.id, matiere).find((e) => e.numero === etape.numero) : undefined;
+  const bilan = etapeFinie && etapeFinie.activites.every((u) => etapeFinie.faites[u]) ? (() => {
+    const pct = Math.round(reussite(etapeFinie) * 100);
+    const n2 = niveauSuivant(etapeFinie);
+    return `🎉 Étape ${etapeFinie.numero} terminée avec ${pct} % de réussite ! ${n2 > etapeFinie.contenu ? "🚀 La prochaine étape sera plus difficile." : n2 < etapeFinie.contenu ? "💪 La prochaine étape sera un peu plus facile, pour bien pratiquer." : "La prochaine étape restera au même niveau."}`;
+  })() : undefined;
+  if (resultat) return <EcranFin resultat={resultat} retour={retour} envoi={envoi} depot={depot} suivant={suivant} bilan={bilan} />;
 
   const texteLecon = trouverTexte(questions.find((q) => q.texteId)?.texteId);
   if (texteLecon && niveau >= 3 && !lecture) {
@@ -119,7 +129,7 @@ function Lecon() {
       matiere: matiere.id,
       matiereNom: matiere.nom,
       uniteId: unite.id,
-      uniteTitre: etape ? `Parcours · étape ${etape.numero} · ${unite.titre}` : unite.titre,
+      uniteTitre: etape ? `Parcours · étape ${etape.numero} (difficulté ${etape.contenu}/5) · ${unite.titre}` : unite.titre,
       ...(etape ? { parcours: etape.numero } : {}),
       niveau: niveau!,
       debut,
@@ -145,7 +155,7 @@ function Lecon() {
       const r = pret?.resultat ?? construireResultat(nouvelles);
       if (synchroActive(d)) {
         // Envoi automatique : le résultat part tout seul vers l'Espace parents (aucun bouton pour l'enfant).
-        enregistrerResultat(r, etoiles(r.score, r.total));
+        enregistrerResultat(r, etoiles(r.score, r.total), etape ?? undefined);
         setDepot("encours");
         deposerEnAttente(lireDonnees()).then((n) => setDepot(n ? "ok" : "attente")).catch(() => setDepot("attente"));
         setEnregistree(true);
@@ -161,7 +171,7 @@ function Lecon() {
       } else {
         setEnvoi("impossible");
       }
-      enregistrerResultat(r, etoiles(r.score, r.total));
+      enregistrerResultat(r, etoiles(r.score, r.total), etape ?? undefined);
       setEnregistree(true);
       setResultat(r);
     }
@@ -488,7 +498,7 @@ const MESSAGES = [
 const texteFiche = (r: Resultat) =>
   `${r.prenom} a terminé « ${r.uniteTitre} » (niveau ${NOMS_NIVEAUX[r.niveau]}) en ${r.matiereNom} : ${afficherScore(r.score)}/${r.total}. Fiche pour les parents :`;
 
-function EcranFin({ resultat, retour, envoi, depot, suivant }: { resultat: Resultat; retour: string; envoi: "envoyee" | "annulee" | "impossible" | null; depot: "encours" | "ok" | "attente" | null; suivant?: string }) {
+function EcranFin({ resultat, retour, envoi, depot, suivant, bilan }: { resultat: Resultat; retour: string; envoi: "envoyee" | "annulee" | "impossible" | null; depot: "encours" | "ok" | "attente" | null; suivant?: string; bilan?: string }) {
   const nb = etoiles(resultat.score, resultat.total);
   const msg = MESSAGES[nb];
   const [etat, setEtat] = useState<string | null>(null);
@@ -564,6 +574,7 @@ function EcranFin({ resultat, retour, envoi, depot, suivant }: { resultat: Resul
         )}
         {etat && etat !== "Fiche envoyée ! 📨" && <p role="status" className="font-semibold text-succes">{etat}</p>}
         {plusTard && !envoyee && <p className="text-sm font-semibold text-texte-doux">⏰ On te le rappellera sur ton accueil.</p>}
+        {bilan && <p role="status" className="rounded-2xl bg-primaire-doux px-4 py-3 font-bold">{bilan}</p>}
         {suivant && <a href={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + suivant} className={boutonPrincipal}>➡️ Activité suivante</a>}
         <div className="grid grid-cols-2 gap-3">
           <Link href={retour} className={boutonSecondaire}>🗺️ Mon chemin</Link>
