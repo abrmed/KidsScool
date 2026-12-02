@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Avatar, Chargement, LienRetour, Page } from "@/components/ui";
-import { MATIERES, NIVEAUX } from "@/contenu";
+import { MATIERES, NIVEAUX, etatParcours } from "@/contenu";
 import { encoderFiche, lienFiche } from "@/lib/fiche";
 import { deposerEnAttente, synchroActive } from "@/lib/synchro";
 import { changerCodeJoueur, codeValide, fichesNonEnvoyees, formatCodeValide, lireDonnees, marquerEnvoyees, niveauXp, revisionsDe, serieActuelle, useDonnees, type Profil, type Resultat } from "@/lib/stockage";
@@ -87,11 +87,12 @@ export default function AccueilEleve() {
         <h2 id="titre-matieres" className="mb-3 text-2xl font-semibold">🎮 Mes matières</h2>
         <ul className="grid gap-4 sm:grid-cols-3">
           {MATIERES.map((m, i) => {
-            const max = m.unites.length * NIVEAUX.length * 3;
+            const parcours = etatParcours(m, progression);
+            const max = m.unites.length * NIVEAUX.length * 3 + parcours.etapes.reduce((t, e) => t + e.etoiles.length * 3, 0);
             const gagnees = m.unites.reduce(
               (t, u) => t + NIVEAUX.reduce((a, n) => a + (progression[`${m.id}/${u.id}`]?.[n] ?? 0), 0),
               0,
-            );
+            ) + parcours.etapes.reduce((t, e) => t + e.etoiles.reduce<number>((a, x) => a + (x ?? 0), 0), 0);
             return (
               <li key={m.id} className="animate-apparaitre" style={{ animationDelay: `${i * 90}ms` }}>
                 <Link

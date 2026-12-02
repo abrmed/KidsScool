@@ -78,6 +78,8 @@ export type Unite = {
   produire: (niveau: Niveau, nombre: number, hasard: () => number) => Question[];
   /** Nombre de questions par leçon pour cette unité (par défaut 8). */
   nombreQuestions?: number;
+  /** Lecture : questions d'un texte précis (parcours). */
+  produireTexte?: (texteId: string, nombre: number, hasard: () => number) => Question[];
 };
 
 export type Matiere = {
@@ -87,7 +89,12 @@ export type Matiere = {
   couleur: "bleu" | "corail" | "vert";
   slogan: string;
   unites: Unite[];
+  /** Parcours progressif : chaque étape mélange toutes les unités, de plus en plus difficile. */
+  parcours?: Etape[];
 };
+
+/** Étape d'un parcours : niveau affiché, niveau du contenu, texte de lecture et activités (identifiants d'unités, dans l'ordre). */
+export type Etape = { numero: number; niveau: Niveau; contenu: Niveau; texteId: string; activites: string[] };
 
 /** Couleurs de surligneur. */
 export type CouleurSurligneur = "jaune" | "vert" | "rose";

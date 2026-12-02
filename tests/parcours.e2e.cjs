@@ -152,7 +152,8 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(await p.locator('a[href*="u=operations&n=3"]').count() === 1 && await p.isVisible("text=Difficile"), "Chemin : « Intermédiaire » débloqué après la leçon");
 
   // 4. Lecture : texte affiché + réponses rédigées
-  await p.goto(URL + "/matiere/?m=francais"); await p.waitForSelector("text=Compréhension de texte");
+  await p.goto(URL + "/matiere/?m=francais"); await p.waitForSelector("text=Mon parcours");
+  await p.click("text=Entraînement libre"); await p.waitForSelector("text=Compréhension de texte");
   await p.click('a[href*="u=comprehension&n=2"]'); await p.waitForSelector('[aria-label^="Texte :"]');
   ok(await p.locator('[aria-label^="Texte :"] p').count() > 2, "Lecture : le texte s'affiche avec la question");
   // Annotation : surligner deux mots et écrire une note en marge
@@ -188,11 +189,23 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(await p.isVisible("text=dont 15 pour le défi mémoire"), "Défi mémoire : points bonus à la fin");
 
   // 4c. Grands classiques (domaine public) : les fables s'affichent vers par vers
-  await p.goto(URL + "/matiere/?m=francais"); await p.waitForSelector("text=Grands classiques");
   await p.goto(URL + "/lecon/?m=francais&u=classiques&n=2"); await p.waitForSelector('[aria-label="Texte : Trois fables de La Fontaine"]');
   const vers = await p.locator('[aria-label="Texte : Trois fables de La Fontaine"]').innerText();
   ok(/ayant chanté\s*\n\s*Tout l'été/.test(vers) && vers.includes("domaine public") === false, "Grands classiques : fables de La Fontaine affichées vers par vers");
   await capture(p, S, "s5i-classiques");
+
+  // 4d. Parcours progressif : chaque étape contient toutes les activités, à faire dans l'ordre
+  await p.goto(URL + "/matiere/?m=francais"); await p.waitForSelector("text=Mon parcours");
+  ok(await p.isVisible("text=👉 Étape 1") && await p.isVisible("text=🔒 Étape 2") && (await p.locator('a[href*="&p=1"]').count()) === 1
+    && (await p.locator("#etape-1 li").count()) === 6, "Parcours : étape 1 avec 6 activités (lecture, dictée, homophones, conjugaison, accords, vocabulaire), une à la fois");
+  await capture(p, S, "s5j-parcours");
+  await p.click('a[href*="&p=1"]'); await p.waitForSelector('[aria-label="Texte : Chapitre 1 — L\'île aux Brumes"]');
+  ok(await p.isVisible("text=Étape 1 · Roman"), "Parcours : la lecture de l'étape 1 est le chapitre 1 du roman");
+  await faireLecon(p, 8);
+  await p.click("text=Activité suivante"); await p.waitForSelector("text=Écoute et écris la phrase");
+  ok(await p.isVisible("text=Étape 1 · Dictée"), "Parcours : « Activité suivante » mène à la dictée de la même étape");
+  await p.goto(URL + "/matiere/?m=francais"); await p.waitForSelector("text=Mon parcours");
+  ok((await p.locator('a[href*="&p=1"]').count()) === 2 && await p.isVisible("text=1 activité(s) sur 6"), "Parcours : la dictée se débloque après la lecture");
 
   // 5. Dictée
   await p.goto(URL + "/lecon/?m=francais&u=dictee&n=2"); await p.waitForSelector("text=Écoute et écris la phrase");

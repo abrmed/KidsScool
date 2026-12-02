@@ -48,5 +48,17 @@ cas("rédaction 1 idée sur 2 = ½ + commentaire", (() => { const e = evaluer(re
 cas("rédaction complète = 1", evaluer(red, "Le castor construit des barrages qui aident les animaux.").points === 1);
 cas("rédaction sans accents reconnue", evaluer(red, "Le castor fait des BARRAGES pour les animaux.").points === 1);
 
+// Parcours : chaque étape a un texte qui appartient bien à son unité de lecture, et des activités qui existent.
+for (const m of MATIERES) for (const e of m.parcours ?? []) {
+  if (!trouverTexte(e.texteId)) signaler(`Parcours ${m.id} étape ${e.numero} : texte inconnu ${e.texteId}`);
+  for (const uid of e.activites) {
+    const u = m.unites.find((x) => x.id === uid);
+    if (!u) { signaler(`Parcours ${m.id} étape ${e.numero} : unité inconnue ${uid}`); continue; }
+    const qs = u.produireTexte ? u.produireTexte(e.texteId, 8, () => 0.3) : u.produire(e.contenu, 8, () => 0.3);
+    if (!qs.length || (u.produireTexte && qs.some((q) => q.texteId !== e.texteId))) signaler(`Parcours ${m.id} étape ${e.numero} : ${uid} mal construit`);
+  }
+}
+
 console.log(`${verifiees} questions vérifiées, ${erreurs} problème(s).`);
 process.exit(erreurs ? 1 : 0);
+

@@ -33,16 +33,21 @@ const chrono = (evenements: string[], explication: string): Question =>
 
 /** Une leçon = un texte du niveau demandé + ses questions (dans l'ordre de lecture). */
 function uniteLecture(infos: Omit<Unite, "produire">, lectures: Lecture[]): Unite {
+  const questionsDe = (l: Lecture, nombre: number, h: () => number) => {
+    // Les réponses rédigées sont toujours incluses (à la fin) ; les autres questions sont tirées au hasard.
+    const redactions = REDACTIONS[l.texte.id] ?? [];
+    const nbAutres = Math.max(0, nombre - redactions.length);
+    const indices = melanger(h, l.questions.map((_, i) => i)).slice(0, nbAutres).sort((a, b) => a - b);
+    return [...indices.map((i) => l.questions[i]), ...redactions].map((q) => ({ ...q, texteId: l.texte.id }));
+  };
   return {
     ...infos,
     produire(niveau, nombre, h) {
       const candidates = lectures.filter((l) => l.niveau === niveau);
-      const l = candidates[Math.floor(h() * candidates.length)] ?? lectures[0];
-      // Les réponses rédigées sont toujours incluses (à la fin) ; les autres questions sont tirées au hasard.
-      const redactions = REDACTIONS[l.texte.id] ?? [];
-      const nbAutres = Math.max(0, nombre - redactions.length);
-      const indices = melanger(h, l.questions.map((_, i) => i)).slice(0, nbAutres).sort((a, b) => a - b);
-      return [...indices.map((i) => l.questions[i]), ...redactions].map((q) => ({ ...q, texteId: l.texte.id }));
+      return questionsDe(candidates[Math.floor(h() * candidates.length)] ?? lectures[0], nombre, h);
+    },
+    produireTexte(texteId, nombre, h) {
+      return questionsDe(lectures.find((l) => l.texte.id === texteId) ?? lectures[0], nombre, h);
     },
   };
 }

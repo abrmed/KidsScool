@@ -65,6 +65,8 @@ export type Resultat = {
   tempsLecture?: number;
   /** Défi mémoire : l'élève a répondu sans revoir le texte. */
   defiMemoire?: boolean;
+  /** Parcours progressif : numéro de l'étape. */
+  parcours?: number;
 };
 
 /** Points gagnés pour une leçon (bonus de lecture et de défi mémoire). */
@@ -180,7 +182,7 @@ export function marquerEnvoyees(ids: string[]) {
 
 export function enregistrerResultat(r: Resultat, etoilesGagnees: number) {
   modifier((d) => {
-    const cle = `${r.matiere}/${r.uniteId}`;
+    const cle = r.parcours ? `${r.matiere}/parcours/${r.parcours}/${r.uniteId}` : `${r.matiere}/${r.uniteId}`;
     const prog = { ...(d.progression[r.profilId] ?? {}) };
     const unite = { ...(prog[cle] ?? {}) };
     unite[r.niveau] = Math.max(unite[r.niveau] ?? 0, etoilesGagnees);

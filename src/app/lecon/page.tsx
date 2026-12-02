@@ -7,7 +7,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { BlocTexte } from "@/components/BlocTexte";
 import { Dictee } from "@/components/Dictee";
 import { Chargement, boutonPrincipal, boutonSecondaire, champ } from "@/components/ui";
-import { CONSIGNES_ANNOTATION, QUESTIONS_PAR_LECON, compterMots, estNiveau, trouverTexte, trouverUnite, niveauContenu } from "@/contenu";
+import { CONSIGNES_ANNOTATION, QUESTIONS_PAR_LECON, activiteSuivante, compterMots, estNiveau, trouverTexte, trouverUnite, niveauContenu } from "@/contenu";
 import { creerHasard, melanger } from "@/contenu/outils";
 import { NOMS_NIVEAUX, type Annotation, type Niveau, type Question } from "@/contenu/types";
 import { afficherScore, bonneReponse, etoiles, evaluer } from "@/lib/correction";
@@ -34,7 +34,11 @@ function Lecon() {
   // Mémorisé : l'ordre des questions ne doit pas changer pendant la leçon.
   const revision = useMemo(() => (enRevision ? uniteDeRevision(d, persoId, examenId) : null), [enRevision, d, persoId, examenId]);
   const trouve = enRevision ? revision : trouverUnite(params.get("m"), params.get("u"));
-  const n = enRevision ? 3 : Number(params.get("n"));
+  // Parcours progressif (…&p=étape) : niveau, contenu et texte fixés par l'étape.
+  const etape = !enRevision && trouve && params.get("p")
+    ? trouve.matiere.parcours?.find((e) => e.numero === Number(params.get("p")) && e.activites.includes(trouve.unite.id)) ?? null
+    : null;
+  const n = enRevision ? 3 : etape ? etape.niveau : Number(params.get("n"));
   const niveau: Niveau | null = estNiveau(n) ? n : null;
   const profil = d?.profils.find((p) => p.id === d.profilActif);
 
@@ -44,9 +48,11 @@ function Lecon() {
   const questions = useMemo(() => {
     if (!trouve || !niveau) return [];
     const hasard = creerHasard(graine);
+    const nombre = trouve.unite.nombreQuestions ?? QUESTIONS_PAR_LECON;
+    if (etape) return trouve.unite.produireTexte ? trouve.unite.produireTexte(etape.texteId, nombre, hasard) : trouve.unite.produire(etape.contenu, nombre, hasard);
     const contenu = enRevision ? niveau : niveauContenu(niveau, trouve.unite.id, hasard);
-    return trouve.unite.produire(contenu, trouve.unite.nombreQuestions ?? QUESTIONS_PAR_LECON, hasard);
-  }, [trouve, niveau, graine, enRevision]);
+    return trouve.unite.produire(contenu, nombre, hasard);
+  }, [trouve, niveau, graine, enRevision, etape]);
   const [reponses, setReponses] = useState<ReponseEleve[]>([]);
   const [resultat, setResultat] = useState<Resultat | null>(null);
   const [enregistree, setEnregistree] = useState(false);
@@ -66,7 +72,9 @@ function Lecon() {
   const { matiere, unite } = trouve;
   const retour = enRevision ? `/revision/?m=${params.get("perso")}` : `/matiere/?m=${matiere.id}`;
 
-  if (resultat) return <EcranFin resultat={resultat} retour={retour} envoi={envoi} depot={depot} />;
+  const prochaine = etape ? activiteSuivante(matiere, etape.numero, unite.id) : null;
+  const suivant = prochaine ? `/lecon/?m=${matiere.id}&u=${prochaine.uniteId}&p=${prochaine.etape.numero}` : undefined;
+  if (resultat) return <EcranFin resultat={resultat} retour={retour} envoi={envoi} depot={depot} suivant={suivant} />;
 
   const texteLecon = trouverTexte(questions.find((q) => q.texteId)?.texteId);
   if (texteLecon && niveau >= 3 && !lecture) {
@@ -111,7 +119,8 @@ function Lecon() {
       matiere: matiere.id,
       matiereNom: matiere.nom,
       uniteId: unite.id,
-      uniteTitre: unite.titre,
+      uniteTitre: etape ? `Parcours · étape ${etape.numero} · ${unite.titre}` : unite.titre,
+      ...(etape ? { parcours: etape.numero } : {}),
       niveau: niveau!,
       debut,
       fin: Date.now(),
@@ -171,7 +180,7 @@ function Lecon() {
       </div>
 
       <p className="text-sm font-bold text-texte-doux">
-        {matiere.icone} {enRevision ? `Révision · ${matiere.nom} · ${unite.titre}` : `${unite.titre} · ${NOMS_NIVEAUX[niveau]}`}
+        {matiere.icone} {enRevision ? `Révision · ${matiere.nom} · ${unite.titre}` : etape ? `Étape ${etape.numero} · ${unite.titre} · ${NOMS_NIVEAUX[niveau]}` : `${unite.titre} · ${NOMS_NIVEAUX[niveau]}`}
       </p>
 
       {/* La clé force un nouvel affichage (et l'animation) à chaque question. */}
@@ -479,7 +488,7 @@ const MESSAGES = [
 const texteFiche = (r: Resultat) =>
   `${r.prenom} a terminé « ${r.uniteTitre} » (niveau ${NOMS_NIVEAUX[r.niveau]}) en ${r.matiereNom} : ${afficherScore(r.score)}/${r.total}. Fiche pour les parents :`;
 
-function EcranFin({ resultat, retour, envoi, depot }: { resultat: Resultat; retour: string; envoi: "envoyee" | "annulee" | "impossible" | null; depot: "encours" | "ok" | "attente" | null }) {
+function EcranFin({ resultat, retour, envoi, depot, suivant }: { resultat: Resultat; retour: string; envoi: "envoyee" | "annulee" | "impossible" | null; depot: "encours" | "ok" | "attente" | null; suivant?: string }) {
   const nb = etoiles(resultat.score, resultat.total);
   const msg = MESSAGES[nb];
   const [etat, setEtat] = useState<string | null>(null);
@@ -555,6 +564,7 @@ function EcranFin({ resultat, retour, envoi, depot }: { resultat: Resultat; reto
         )}
         {etat && etat !== "Fiche envoyée ! 📨" && <p role="status" className="font-semibold text-succes">{etat}</p>}
         {plusTard && !envoyee && <p className="text-sm font-semibold text-texte-doux">⏰ On te le rappellera sur ton accueil.</p>}
+        {suivant && <a href={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + suivant} className={boutonPrincipal}>➡️ Activité suivante</a>}
         <div className="grid grid-cols-2 gap-3">
           <Link href={retour} className={boutonSecondaire}>🗺️ Mon chemin</Link>
           <button type="button" onClick={() => window.location.reload()} className={boutonSecondaire}>🔁 Rejouer</button>
