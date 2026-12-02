@@ -234,6 +234,10 @@
 - Bouton Valider/Continuer juste sous les réponses.
 - Testé : 153 000 questions + simulations du parcours, 0 problème ; navigateur 73/73.
 
+### Étape X : parcours au visuel Duolingo — ✅ publié 2026-12-02, ⏳ à confirmer par le parent
+- Le parent n'aimait pas la liste de cartes : retour aux grosses bulles rondes en zigzag (une par activité), bannière de couleur par étape (difficulté, message), « À toi ! » sur l'activité à faire.
+- Testé : navigateur 73/73.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.

@@ -207,7 +207,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
 
   // 4d. Parcours sans fin : chaque étape contient les 6 activités, à faire dans l'ordre ; la difficulté s'adapte aux points
   await p.goto(URL + "/matiere/?m=francais"); await p.waitForSelector("text=Mon parcours");
-  ok(await p.isVisible("text=👉 Étape 1") && await p.isVisible("text=2/5 · Facile") && (await p.locator('a[href*="&p=1"]').count()) === 1
+  ok(await p.isVisible("text=👉 Étape 1") && await p.isVisible("text=/Difficulté.*Facile/") && await p.isVisible("text=À toi !") && (await p.locator('a[href*="&p=1"]').count()) === 1
     && (await p.locator("#etape-1 li").count()) === 6, "Parcours : étape 1 avec 6 activités (lecture, dictée, homophones, conjugaison, accords, vocabulaire), une à la fois");
   await capture(p, S, "s5j-parcours");
   await p.click('a[href*="&p=1"]'); await p.waitForSelector('[aria-label="Texte : Chapitre 1 — L\'île aux Brumes"]');
@@ -228,7 +228,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await capture(p, S, "s5k-parcours-bilan");
   await p.click("text=Activité suivante"); await p.waitForSelector("text=/Étape 2 · /");
   await p.goto(URL + "/matiere/?m=francais"); await p.waitForSelector("text=Mon parcours");
-  ok(await p.isVisible("text=👉 Étape 2") && await p.isVisible("text=Étapes terminées (1)") && (await p.locator("#etape-2 li").count()) === 6,
+  ok(await p.isVisible("text=👉 Étape 2") && await p.isVisible("text=/Terminée · \\d+ %/") && (await p.locator("#etape-2 li").count()) === 6,
     "Parcours sans fin : l'étape 2 s'ouvre avec ses 6 activités, la difficulté ajustée selon les points");
   await capture(p, S, "s5l-parcours-etape2");
 
