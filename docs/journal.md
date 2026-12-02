@@ -189,6 +189,10 @@
 - Fichiers de lecture (≈ 15 Mo, chargés seulement quand on scanne) copiés dans `public/ocr/` à chaque construction du site.
 - Testé : 145 000 questions, 0 problème ; navigateur 54/54 (photo DÉMO imprimée lue correctement). Non testé : la caméra d'un vrai téléphone et l'écriture à la main.
 
+### Étape P : onglets de l'Espace parents sans barre de défilement — ✅ 2026-12-02
+- Les 6 onglets tiennent sur 2 lignes de 3 au téléphone (1 ligne à l'ordinateur), texte un peu plus petit ; « Importer une fiche » devient « 📥 Importer ».
+- Testé : iPhone SE et iPhone 13 (aucun défilement, aucun nom coupé) ; navigateur 54/54.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Fermer les anciens services : supprimer le projet Supabase (il contient encore 2 comptes), révoquer le jeton.
 2. (fait) Mise en ligne sur GitHub Pages.

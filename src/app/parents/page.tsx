@@ -90,7 +90,7 @@ function Contenu({ d, onFermer }: { d: Donnees; onFermer: () => void }) {
     ["resultats", "📊 Résultats"],
     ["revisions", "📚 Révisions"],
     ["imprimer", "🖨️ Imprimer"],
-    ["importer", "📥 Importer une fiche"],
+    ["importer", "📥 Importer"],
     ["joueurs", "🎒 Joueurs"],
     ["reglages", "⚙️ Réglages"],
   ] as const;
@@ -129,9 +129,9 @@ function Contenu({ d, onFermer }: { d: Donnees; onFermer: () => void }) {
         </section>
       )}
 
-      <nav className="flex gap-2 overflow-x-auto pb-1" aria-label="Sections">
+      <nav className="grid grid-cols-3 gap-2 sm:grid-cols-6" aria-label="Sections">
         {onglets.map(([id, nom]) => (
-          <button key={id} type="button" aria-current={onglet === id} onClick={() => setOnglet(id)} className={`shrink-0 rounded-2xl px-4 py-2.5 font-bold transition ${onglet === id ? "bg-primaire text-white dark:text-fond" : "bg-surface ring-1 ring-bordure hover:bg-primaire-doux"}`}>
+          <button key={id} type="button" aria-current={onglet === id} onClick={() => setOnglet(id)} className={`min-w-0 truncate rounded-2xl px-1 py-2 text-[13px] font-bold transition min-[400px]:text-sm sm:text-base ${onglet === id ? "bg-primaire text-white dark:text-fond" : "bg-surface ring-1 ring-bordure hover:bg-primaire-doux"}`}>
             {nom}
           </button>
         ))}
