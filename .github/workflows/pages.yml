@@ -29,6 +29,9 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: /KidsScool
+          # Boîte de dépôt des résultats (Supabase, Canada). Valeurs publiques par conception : les résultats sont chiffrés dans l'appareil.
+          NEXT_PUBLIC_SUPABASE_URL: https://baxwiciijopstxcqbwbh.supabase.co
+          NEXT_PUBLIC_SUPABASE_CLE: sb_publishable_vFDh8qPFq3pzWC0GStZ9YQ_2l1Foml1
       - run: touch out/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
