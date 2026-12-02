@@ -207,7 +207,12 @@
 - Base préparée par le parent (`supabase/kidsschool.sql`) ; site branché (projet baxwiciijopstxcqbwbh, clé publishable dans le workflow). Vrai test sur le site en ligne avec une famille DÉMO : module fait sur un téléphone → reçu tout seul sur un autre appareil ; contenu illisible dans la base ; lecture directe de la table refusée.
 - Testé avec une boîte simulée : navigateur 59/59 (envoi sans bouton, sans Internet puis retour d'Internet, autre parent et ordinateur qui reçoivent les résultats, contenu illisible dans la boîte).
 
+### Étape S : ménage dans Supabase — ✅ 2026-12-02
+- Le parent a supprimé les anciens comptes (Authentication → Users), les anciennes tables `familles` et `profils`, et les 2 lignes DÉMO de test. Reste : la table `depots`.
+- Vérifié : la boîte répond toujours ; l'ancienne table n'existe plus. Appareils de la famille reliés (liens renvoyés), envoi automatique confirmé par le parent.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
-1. Fermer les anciens services : supprimer le projet Supabase (il contient encore 2 comptes), révoquer le jeton.
-2. (fait) Mise en ligne sur GitHub Pages.
-3. Alléger les documents publics (retirer le contexte familial), si le parent est d'accord.
+1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
+2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.
+3. Lecture : alternative aux livres d'Alloprof à choisir (classiques du domaine public, « mon livre » ajouté par le parent, ou liens).
+4. Alléger les documents publics (retirer le contexte familial), si le parent est d'accord.

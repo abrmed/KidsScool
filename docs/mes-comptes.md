@@ -21,7 +21,7 @@
 | Plateforme | À quoi elle sert | Connexion | Coût | Carte ? | État |
 |---|---|---|---|---|---|
 | **GitHub** — github.com | Garde le **code** (la « recette ») et la documentation | Compte `abrmed` | 0 $ | Non | ✅ Créé le 2026-11-24 |
-| **Supabase** — supabase.com | Garde les **données**, les **comptes** de la famille et les **fichiers** (photos, PDF). Région Canada | « Continue with GitHub » | 0 $ (offre Free) | **Non** | ✅ Créé le 2026-11-24 — projet `kidsschool`, région Canada (ca-central-1) |
+| **Supabase** — supabase.com | **Boîte de dépôt des résultats** des enfants (chiffrés, table `depots`). Aucun compte. Région Canada | « Continue with GitHub » | 0 $ (offre Free) | **Non** | ✅ Projet `kidsschool` (ca-central-1). 2026-12-02 : anciens comptes et anciennes tables (`familles`, `profils`) supprimés |
 | **Vercel** — vercel.com | Met l'application **en ligne** | « Continue with GitHub » | 0 $ (offre Hobby) | **Non** | ⏳ Plus tard (avant publication) |
 | **Anthropic** — console.anthropic.com | **IA** : exercices, corrections, résumés | À définir | Prépayé, plafonné (ex. 10 $) | Oui, prépayé seulement | ⏳ Plus tard (phase Exercices), facultatif |
 
