@@ -183,6 +183,12 @@
 - La progression déjà faite aux niveaux Facile et Intermédiaire est gardée ; les étoiles des anciens niveaux Débutant et Défi ne comptent plus.
 - Testé : 145 000 questions (5 niveaux de contenu), 0 problème ; navigateur 51/51.
 
+### Étape O : scanner le cahier avec le téléphone — ✅ 2026-12-02
+- Espace parents → Révisions → « 📥 Ajouter un examen » : **📷 Scanner le cahier** ou **🔗 Coller un lien**.
+- Scanner : choisir la matière et la langue (français/anglais), « Photographier la page » (caméra) ou « Choisir des photos » ; le texte est lu dans le téléphone (aucun envoi), affiché pour correction ; « ✨ Créer l'examen » propose jusqu'à 10 questions et une fiche de révision ; le parent vérifie, corrige, retire, puis enregistre.
+- Fichiers de lecture (≈ 15 Mo, chargés seulement quand on scanne) copiés dans `public/ocr/` à chaque construction du site.
+- Testé : 145 000 questions, 0 problème ; navigateur 54/54 (photo DÉMO imprimée lue correctement). Non testé : la caméra d'un vrai téléphone et l'écriture à la main.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Fermer les anciens services : supprimer le projet Supabase (il contient encore 2 comptes), révoquer le jeton.
 2. (fait) Mise en ligne sur GitHub Pages.

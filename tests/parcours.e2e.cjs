@@ -256,11 +256,32 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await capture(p, S, "s7f-revision-parent");
   await p.click("text=Envoyer cette matière aux appareils"); await p.waitForSelector("text=Lien copié");
   const lienRevision = await p.evaluate(() => navigator.clipboard.readText());
-  await p.click("text=Toutes les matières");
+  await p.click("text=Toutes les matières"); await p.click("text=Coller un lien");
   await p.fill('textarea[placeholder^="https"]', require("child_process").execSync(`npx tsx scripts/creer-revision.ts tests/revision-demo.json ${URL}`, { cwd: __dirname + "/.." }).toString().trim().split("\n").pop());
   await p.locator("button", { hasText: /^Importer$/ }).click();
   await p.waitForSelector("text=Importé ✓", { timeout: 5000 }).catch(() => {});
   ok(await p.isVisible("text=Importé ✓ 🔬 DÉMO Sciences (1 examen)"), "Révisions : examen préparé par Claude importé par lien");
+  // Scanner une page de cahier (photo DÉMO) : texte lu dans le navigateur, examen proposé puis vérifié par le parent
+  const photo = await b.newPage({ viewport: { width: 900, height: 700 } });
+  await photo.setContent(`<body style="background:#fff;font:26px Georgia;padding:40px;line-height:1.5"><h2>DÉMO Chapitre 3 — Les volcans</h2>
+    <p>Un volcan est une ouverture dans la croûte terrestre. Le magma remonte vers la surface et devient de la lave.
+    Le Kilauea se trouve à Hawaï et il est très actif. Les cendres volcaniques peuvent voyager sur des centaines de kilomètres.
+    Une éruption explosive projette des gaz et des roches. Les scientifiques qui étudient les volcans sont des volcanologues.</p></body>`);
+  await photo.screenshot({ path: S + "/cahier-demo.png" }); await photo.close();
+  await p.click("text=Scanner le cahier");
+  await p.selectOption("#scan-matiere", { label: "🔬 DÉMO Sciences" });
+  await p.setInputFiles('input[aria-label="Choisir des photos"]', S + "/cahier-demo.png");
+  await p.waitForSelector("#texte-lu", { timeout: 120000 });
+  const lu = await p.inputValue("#texte-lu");
+  ok(/volcan/i.test(lu) && /magma/i.test(lu), "Scanner : le texte de la photo est lu dans le navigateur");
+  await p.fill("#titre-scan", "DÉMO Les volcans"); await p.click("text=Créer l'examen avec ce texte");
+  await p.waitForSelector("text=Vérifie l'examen proposé");
+  const nbQ = await p.locator('[aria-label^="Énoncé de la question"]').count();
+  ok(nbQ >= 3, `Scanner : examen proposé à vérifier (${nbQ} questions)`);
+  await capture(p, S, "s7g-scan-examen");
+  await p.click("text=Enregistrer l'examen");
+  ok(await p.isVisible("text=Examen « DÉMO Les volcans » enregistré"), "Scanner : examen enregistré dans la matière");
+  await p.click("text=Toutes les matières");
 
   // 8. L'enfant voit le message de ses parents (sans les choix multiples)
   await p.goto(URL + "/");

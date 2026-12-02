@@ -43,3 +43,5 @@ next-env.d.ts
 
 # Contenu des cahiers (privé) : jamais dans le dépôt public
 /revisions-privees/
+# Fichiers de lecture de texte copiés au moment de construire le site
+/public/ocr/

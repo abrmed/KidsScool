@@ -1,0 +1,99 @@
+// Examen de révision créé automatiquement à partir du texte d'une page de cahier (lu par la caméra).
+// Sans IA : phrases à compléter, choix multiples et vrai ou faux construits avec les mots-clés du texte.
+// Le parent vérifie et corrige toujours l'examen avant de l'enregistrer.
+import type { Question } from "@/contenu/types";
+import { creerHasard, melanger } from "@/contenu/outils";
+import { normaliser } from "./correction";
+
+const VIDES = new Set(
+  (
+    "alors aussi autre autres avant avec avoir beaucoup cela celle celles celui cette ceux chaque comme comment dans depuis donc elle elles encore entre être était étaient leur leurs lorsque mais même moins notre nous parce pendant peut plus pour pourquoi quand quelle quelles quels sans selon sont sous souvent toujours tous tout toute toutes très vers votre vous " +
+    "about after again also because been before being between could does doing during every from have having here into just more most other over same should some such than that their them then there these they this those through under until very were what when where which while will with would your"
+  ).split(" "),
+);
+
+type MotCle = { mot: string; debut: number; fin: number; sorte: "nombre" | "nom" | "mot"; score: number };
+
+/** Remet en forme le texte lu : coupures de mots en fin de ligne, retours à la ligne, caractères parasites. */
+export function nettoyerTexte(brut: string) {
+  return brut
+    .replace(/[|_~^¬•«»“”"]/g, " ")
+    .replace(/(\p{L})-[ \t]*\n\s*(\p{L})/gu, "$1$2")
+    // Titres (ligne courte sans point) : retirés, ils ne font pas de bonnes questions.
+    .split("\n")
+    .filter((l) => /[.!?:;,]\s*$/.test(l) || l.trim().split(/\s+/).length > 8 || /^\s*\p{Ll}/u.test(l))
+    .join("\n")
+    .replace(/\s*\n\s*/g, " ")
+    .replace(/\s+([.,;:!?])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function decouperPhrases(texte: string) {
+  return nettoyerTexte(texte)
+    .split(/(?<=[.!?])\s+/)
+    .map((p) => p.trim())
+    .filter((p) => {
+      const mots = p.split(" ").length;
+      const lettres = (p.match(/\p{L}/gu) ?? []).length;
+      return mots >= 5 && mots <= 40 && lettres / p.length > 0.6;
+    });
+}
+
+function motsCles(phrase: string): MotCle[] {
+  const res: MotCle[] = [];
+  for (const m of phrase.matchAll(/[\p{L}\d][\p{L}\d'’-]*/gu)) {
+    const mot = m[0].replace(/^[ldjmnstc]['’]/i, "").replace(/['’-]+$/, "");
+    const debut = m.index! + (m[0].length - m[0].replace(/^[ldjmnstc]['’]/i, "").length);
+    if (/^\d+([,.]\d+)?$/.test(mot)) res.push({ mot, debut, fin: debut + mot.length, sorte: "nombre", score: 5 });
+    else if (/^\p{Lu}/u.test(mot) && m.index! > 0 && mot.length >= 3 && !/^[IVXLCDM]+$/.test(mot)) res.push({ mot, debut, fin: debut + mot.length, sorte: "nom", score: 4 });
+    else if (mot.length >= 6 && !VIDES.has(mot.toLowerCase())) res.push({ mot, debut, fin: debut + mot.length, sorte: "mot", score: Math.min(3, mot.length / 3) });
+  }
+  return res;
+}
+
+const trou = (p: string, k: MotCle) => `${p.slice(0, k.debut)}_____${p.slice(k.fin)}`;
+const remplacer = (p: string, k: MotCle, par: string) => `${p.slice(0, k.debut)}${par}${p.slice(k.fin)}`;
+
+function leurres(k: MotCle, tous: MotCle[], h: () => number): string[] {
+  const deja = new Set([normaliser(k.mot)]);
+  const pris: string[] = [];
+  const pareil = (t: MotCle) => t.sorte === k.sorte && (k.sorte !== "nombre" || t.mot.length === k.mot.length);
+  for (const x of melanger(h, tous.filter(pareil))) {
+    if (pris.length >= 3) break;
+    if (!deja.has(normaliser(x.mot))) { deja.add(normaliser(x.mot)); pris.push(x.mot); }
+  }
+  if (k.sorte === "nombre" && pris.length < 3) {
+    const n = Number(k.mot.replace(",", "."));
+    const ecarts = n >= 1000 && n <= 2100 ? [-25, 15, -50, 40, -10] : [1, -1, 2, 10, -2];
+    for (const e of ecarts) {
+      const v = String(Math.round((n + e) * 100) / 100).replace(".", ",");
+      if (pris.length < 3 && !deja.has(v) && n + e > 0) { deja.add(v); pris.push(v); }
+    }
+  }
+  return pris;
+}
+
+/** Crée jusqu'à `maximum` questions à partir du texte. Renvoie [] si le texte est trop court. */
+export function genererQuestions(texte: string, maximum = 10, graine = Date.now()): Question[] {
+  const h = creerHasard(graine);
+  const phrases = decouperPhrases(texte).map((p) => ({ p, cles: motsCles(p).sort((a, b) => b.score - a.score) })).filter((x) => x.cles.length);
+  const tous = phrases.flatMap((x) => x.cles);
+  const questions: Question[] = [];
+  const choisies = phrases.length > maximum ? melanger(h, phrases).slice(0, maximum) : phrases;
+  choisies.forEach(({ p, cles }, i) => {
+    const k = cles[Math.floor(h() * Math.min(2, cles.length))];
+    const autres = leurres(k, tous, h);
+    const explication = `D'après la fiche : « ${p} »`;
+    const sorte = i % 4 === 2 ? "vraifaux" : i % 4 === 3 ? "saisie" : "choix";
+    if (sorte === "vraifaux" && autres.length) {
+      const vrai = h() < 0.5;
+      questions.push({ type: "choix", consigne: "Vrai ou faux ?", enonce: vrai ? p : remplacer(p, k, autres[0]), bonne: vrai ? "Vrai" : "Faux", autres: [vrai ? "Faux" : "Vrai"], explication });
+    } else if (sorte === "choix" && autres.length) {
+      questions.push({ type: "choix", consigne: "Choisis le mot qui complète la phrase", enonce: trou(p, k), bonne: k.mot, autres, explication });
+    } else {
+      questions.push({ type: "saisie", consigne: "Écris le mot qui manque", enonce: trou(p, k), acceptees: [k.mot], explication });
+    }
+  });
+  return questions;
+}

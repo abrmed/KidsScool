@@ -12,6 +12,7 @@ import {
   type ExamenRevision,
   type MatiereRevision,
 } from "@/lib/stockage";
+import { Scanner } from "./Scanner";
 import { Avatar, boutonPrincipal, boutonSecondaire, champ } from "./ui";
 
 const ICONES = ["📘", "🌍", "🔬", "🧪", "🗺️", "🏛️", "🎨", "🎵", "💻", "⚖️", "🌱", "🧠"];
@@ -29,18 +30,19 @@ export function Revisions({ d }: { d: Donnees }) {
   const [ouverte, setOuverte] = useState<string | null>(null);
   const [creation, setCreation] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [brouillon, setBrouillon] = useState<ExamenRevision | null>(null);
   const revisions = d.revisions ?? [];
   const m = revisions.find((x) => x.id === ouverte);
 
-  if (m) return <Matiere m={m} d={d} onFermer={() => setOuverte(null)} />;
+  if (m) return <Matiere key={m.id + (brouillon?.id ?? "")} m={m} d={d} brouillon={brouillon ?? undefined} onFermer={() => { setOuverte(null); setBrouillon(null); }} />;
 
   return (
     <section className="flex flex-col gap-4">
       <div className="rounded-3xl bg-surface p-5 ring-1 ring-bordure">
         <h2 className="text-xl font-semibold">📚 Matières de révision</h2>
         <p className="mt-1 text-texte-doux">
-          Crée une matière (ex. Univers social), puis ajoute des examens : envoie à Claude les photos du cahier pour recevoir un examen prêt à importer,
-          ou crée-le toi-même. Les enfants voient la matière <strong>seulement</strong> quand tu la leur assignes.
+          Crée une matière (ex. Univers social), puis ajoute des examens : scanne le cahier avec ton téléphone, colle un lien préparé par Claude,
+          ou crée l&apos;examen toi-même. Les enfants voient la matière <strong>seulement</strong> quand tu la leur assignes.
         </p>
       </div>
 
@@ -69,7 +71,11 @@ export function Revisions({ d }: { d: Donnees }) {
         <button type="button" className={boutonPrincipal} onClick={() => setCreation(true)}>➕ Nouvelle matière de révision</button>
       )}
 
-      <Importer onImporte={(noms) => setMessage(`Importé ✓ ${noms}. Ouvre la matière pour vérifier l'examen et choisir les enfants.`)} />
+      <AjouterExamen
+        matieres={revisions}
+        onImporte={(noms) => setMessage(`Importé ✓ ${noms}. Ouvre la matière pour vérifier l'examen et choisir les enfants.`)}
+        onBrouillon={(id, ex) => { setBrouillon(ex); setOuverte(id); }}
+      />
     </section>
   );
 }
@@ -128,12 +134,35 @@ function NouvelleMatiere({ d, onFini }: { d: Donnees; onFini: (id?: string) => v
   );
 }
 
+/** Ajouter un examen : deux façons au choix (lien préparé par Claude, ou scanner le cahier avec le téléphone). */
+function AjouterExamen({ matieres, onImporte, onBrouillon }: { matieres: MatiereRevision[]; onImporte: (noms: string) => void; onBrouillon: (matiereId: string, ex: ExamenRevision) => void }) {
+  const [mode, setMode] = useState<"lien" | "scan" | null>(null);
+  return (
+    <section className="flex flex-col gap-3 rounded-3xl bg-surface p-5 ring-1 ring-bordure" aria-labelledby="titre-ajouter">
+      <h3 id="titre-ajouter" className="text-xl font-semibold">📥 Ajouter un examen</h3>
+      <p className="text-sm text-texte-doux">Choisis comment :</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <button type="button" aria-pressed={mode === "scan"} onClick={() => setMode("scan")} className={`rounded-2xl p-4 text-left ring-2 ${mode === "scan" ? "bg-primaire-doux ring-primaire" : "ring-bordure"}`}>
+          <span className="block font-titre text-lg font-semibold">📷 Scanner le cahier</span>
+          <span className="text-sm text-texte-doux">Photographie les pages avec ton téléphone : un examen est proposé tout de suite.</span>
+        </button>
+        <button type="button" aria-pressed={mode === "lien"} onClick={() => setMode("lien")} className={`rounded-2xl p-4 text-left ring-2 ${mode === "lien" ? "bg-primaire-doux ring-primaire" : "ring-bordure"}`}>
+          <span className="block font-titre text-lg font-semibold">🔗 Coller un lien</span>
+          <span className="text-sm text-texte-doux">Un examen préparé par Claude à partir de tes photos (questions plus variées).</span>
+        </button>
+      </div>
+      {mode === "scan" && <Scanner matieres={matieres} onBrouillon={onBrouillon} />}
+      {mode === "lien" && <Importer onImporte={onImporte} />}
+    </section>
+  );
+}
+
 function Importer({ onImporte }: { onImporte: (noms: string) => void }) {
   const [texte, setTexte] = useState("");
   const [erreur, setErreur] = useState<string | null>(null);
   return (
     <form
-      className="flex flex-col gap-3 rounded-3xl bg-surface p-5 ring-1 ring-bordure"
+      className="flex flex-col gap-3"
       onSubmit={async (e) => {
         e.preventDefault();
         const code = texte.match(/revision=([A-Za-z0-9_-]+)/)?.[1] ?? texte.trim();
@@ -145,7 +174,6 @@ function Importer({ onImporte }: { onImporte: (noms: string) => void }) {
         onImporte(recues.map((m) => `${m.icone} ${m.nom} (${m.examens.length} examen${m.examens.length > 1 ? "s" : ""})`).join(", "));
       }}
     >
-      <h3 className="text-xl font-semibold">📥 Importer un examen préparé par Claude</h3>
       <p className="text-sm text-texte-doux">Colle ici le lien que Claude t&apos;a donné. Tu peux aussi simplement ouvrir ce lien : il s&apos;importe tout seul.</p>
       <textarea className={`${champ} h-24 py-3 text-base`} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="https://…/#revision=…" />
       {erreur && <p role="alert" className="rounded-2xl bg-accent-doux px-4 py-3 font-semibold text-accent">{erreur}</p>}
@@ -154,8 +182,9 @@ function Importer({ onImporte }: { onImporte: (noms: string) => void }) {
   );
 }
 
-function Matiere({ m, d, onFermer }: { m: MatiereRevision; d: Donnees; onFermer: () => void }) {
-  const [edition, setEdition] = useState<ExamenRevision | "nouveau" | null>(null);
+function Matiere({ m, d, brouillon, onFermer }: { m: MatiereRevision; d: Donnees; brouillon?: ExamenRevision; onFermer: () => void }) {
+  // brouillon : examen créé par le scanner, pas encore enregistré (le parent le vérifie d'abord).
+  const [edition, setEdition] = useState<ExamenRevision | "nouveau" | null>(brouillon ?? null);
   const [message, setMessage] = useState<string | null>(null);
   const [apercu, setApercu] = useState<string | null>(null);
 
@@ -163,6 +192,7 @@ function Matiere({ m, d, onFermer }: { m: MatiereRevision; d: Donnees; onFermer:
     return (
       <EditeurExamen
         examen={edition === "nouveau" ? undefined : edition}
+        aVerifier={edition !== "nouveau" && !m.examens.some((x) => x.id === edition.id)}
         onAnnuler={() => setEdition(null)}
         onEnregistrer={(ex) => {
           enregistrerRevision({ ...m, examens: m.examens.some((x) => x.id === ex.id) ? m.examens.map((x) => (x.id === ex.id ? ex : x)) : [...m.examens, ex] });
@@ -255,7 +285,7 @@ function versBrouillon(q: Question): Brouillon {
   return vide();
 }
 
-function EditeurExamen({ examen, onAnnuler, onEnregistrer }: { examen?: ExamenRevision; onAnnuler: () => void; onEnregistrer: (e: ExamenRevision) => void }) {
+function EditeurExamen({ examen, aVerifier, onAnnuler, onEnregistrer }: { examen?: ExamenRevision; aVerifier?: boolean; onAnnuler: () => void; onEnregistrer: (e: ExamenRevision) => void }) {
   const [titre, setTitre] = useState(examen?.titre ?? "");
   const [notes, setNotes] = useState(examen?.notes ?? "");
   const [brouillons, setBrouillons] = useState<Brouillon[]>(examen ? examen.questions.map(versBrouillon) : [vide()]);
@@ -275,7 +305,8 @@ function EditeurExamen({ examen, onAnnuler, onEnregistrer }: { examen?: ExamenRe
       }}
     >
       <div className="flex flex-col gap-3 rounded-3xl bg-surface p-5 ring-2 ring-primaire">
-        <h2 className="text-2xl font-semibold">{examen ? "✏️ Modifier l'examen" : "📝 Nouvel examen"}</h2>
+        <h2 className="text-2xl font-semibold">{aVerifier ? "🔍 Vérifie l'examen proposé" : examen ? "✏️ Modifier l'examen" : "📝 Nouvel examen"}</h2>
+        {aVerifier && <p className="rounded-2xl bg-amber-100 p-3 text-sm font-semibold text-amber-950 dark:bg-amber-950 dark:text-amber-50">Créé automatiquement à partir des photos : relis chaque question, corrige les mots mal lus, retire celles qui ne sont pas utiles (✕), puis enregistre.</p>}
         <label htmlFor="titre-examen" className="font-semibold">Titre</label>
         <input id="titre-examen" className={champ} value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="ex. Chapitre 3 — La Nouvelle-France" />
         <label htmlFor="notes-examen" className="font-semibold">Fiche de révision (facultatif)</label>
@@ -297,7 +328,7 @@ function EditeurExamen({ examen, onAnnuler, onEnregistrer }: { examen?: ExamenRe
               {brouillons.length > 1 && <button type="button" aria-label={`Retirer la question ${i + 1}`} className="rounded-xl px-2 font-bold text-rose-600" onClick={() => setBrouillons(brouillons.filter((_, k) => k !== i))}>✕</button>}
             </div>
           </div>
-          <input aria-label={`Énoncé de la question ${i + 1}`} className={champ} value={b.enonce} onChange={(e) => maj(i, { enonce: e.target.value })} placeholder="La question" />
+          <textarea aria-label={`Énoncé de la question ${i + 1}`} rows={2} className={`${champ} h-auto min-h-14 py-2 text-base`} value={b.enonce} onChange={(e) => maj(i, { enonce: e.target.value })} placeholder="La question" />
           {b.type === "vraifaux" ? (
             <div className="flex gap-2">
               {["Vrai", "Faux"].map((v) => (
