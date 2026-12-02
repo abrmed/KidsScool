@@ -4,9 +4,10 @@ import { melanger } from "./outils";
 import { COMPREHENSION_PLUS, REDACTIONS_PLUS } from "./lecture2";
 import { COMPREHENSION_LONGS, REDACTIONS_LONGS } from "./lecture3";
 import { COMPREHENSION_NOUVEAUX, REDACTIONS_NOUVEAUX } from "./lecture4";
+import { COMPREHENSION_CLASSIQUES, REDACTIONS_CLASSIQUES } from "./classiques";
 import { REDACTIONS as REDACTIONS_BASE } from "./redactions";
 
-const REDACTIONS = { ...REDACTIONS_BASE, ...REDACTIONS_PLUS, ...REDACTIONS_LONGS, ...REDACTIONS_NOUVEAUX };
+const REDACTIONS = { ...REDACTIONS_BASE, ...REDACTIONS_PLUS, ...REDACTIONS_LONGS, ...REDACTIONS_NOUVEAUX, ...REDACTIONS_CLASSIQUES };
 import type { Niveau, Question, Texte, Unite } from "./types";
 
 type Lecture = { niveau: Niveau; texte: Texte; questions: Question[] };
@@ -344,7 +345,7 @@ const ROMAN: Lecture[] = [
 const TOUTE_LA_COMPREHENSION: Lecture[] = [...COMPREHENSION, ...COMPREHENSION_PLUS, ...COMPREHENSION_LONGS, ...COMPREHENSION_NOUVEAUX];
 
 export const TEXTES: Record<string, Texte> = Object.fromEntries(
-  [...TOUTE_LA_COMPREHENSION, ...ROMAN].map((l) => [l.texte.id, { ...l.texte, resume: l.texte.resume ?? RESUMES[l.texte.id] }]),
+  [...TOUTE_LA_COMPREHENSION, ...ROMAN, ...COMPREHENSION_CLASSIQUES].map((l) => [l.texte.id, { ...l.texte, resume: l.texte.resume ?? RESUMES[l.texte.id] }]),
 );
 
 /** Catalogue de lecture (Espace parents → Imprimer) : chaque texte avec toutes ses questions. */
@@ -352,6 +353,7 @@ export type FicheLecture = { uniteId: string; niveau: Niveau; texte: Texte; ques
 export const CATALOGUE_LECTURE: FicheLecture[] = [
   ...TOUTE_LA_COMPREHENSION.map((l) => ({ ...l, uniteId: "comprehension" })),
   ...ROMAN.map((l) => ({ ...l, uniteId: "roman" })),
+  ...COMPREHENSION_CLASSIQUES.map((l) => ({ ...l, uniteId: "classiques" })),
 ].map((l) => ({
   uniteId: l.uniteId,
   niveau: l.niveau,
@@ -371,6 +373,12 @@ export const uniteComprehension = uniteLecture(
 export const uniteRoman = uniteLecture(
   { id: "roman", titre: "Roman : Le secret du phare", icone: "🏝️", description: "Un mini-roman en 5 chapitres, un par niveau" },
   ROMAN,
+);
+
+/** Grands classiques du domaine public (Wikisource) : fables (Facile), conte (Intermédiaire), nouvelle (Difficile). */
+export const uniteClassiques = uniteLecture(
+  { id: "classiques", titre: "Grands classiques", icone: "📜", description: "La Fontaine, Daudet, Maupassant : de vrais textes d'auteurs" },
+  COMPREHENSION_CLASSIQUES,
 );
 
 /** Consignes d'annotation selon le niveau (application et feuilles imprimées). */

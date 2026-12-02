@@ -187,6 +187,13 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await faireLecon(p, 8);
   ok(await p.isVisible("text=dont 15 pour le défi mémoire"), "Défi mémoire : points bonus à la fin");
 
+  // 4c. Grands classiques (domaine public) : les fables s'affichent vers par vers
+  await p.goto(URL + "/matiere/?m=francais"); await p.waitForSelector("text=Grands classiques");
+  await p.goto(URL + "/lecon/?m=francais&u=classiques&n=2"); await p.waitForSelector('[aria-label="Texte : Trois fables de La Fontaine"]');
+  const vers = await p.locator('[aria-label="Texte : Trois fables de La Fontaine"]').innerText();
+  ok(/ayant chanté\s*\n\s*Tout l'été/.test(vers) && vers.includes("domaine public") === false, "Grands classiques : fables de La Fontaine affichées vers par vers");
+  await capture(p, S, "s5i-classiques");
+
   // 5. Dictée
   await p.goto(URL + "/lecon/?m=francais&u=dictee&n=2"); await p.waitForSelector("text=Écoute et écris la phrase");
   ok(await p.isVisible("text=Écouter") && await p.isVisible("text=Lentement"), "Dictée : boutons d'écoute présents");

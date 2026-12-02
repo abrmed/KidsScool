@@ -105,7 +105,7 @@ export function BlocTexte({
                 <span aria-label={`Paragraphe ${i + 1}`} className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
                   {i + 1}
                 </span>
-                <span>
+                <span className="whitespace-pre-line">
                   {morceaux.map((m, k) => {
                     if (/^\s+$/.test(m) || m === "") return m;
                     n += 1;

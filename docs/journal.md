@@ -216,6 +216,10 @@
 - `src/contenu/lecture4.ts` : « Biscuit, le chien qui ne voulait pas sortir » (Facile, récit, 479 mots), « Le sirop d'érable : de l'arbre à la table » (Intermédiaire, informatif, 750 mots), « Lettre ouverte : faut-il abolir les devoirs ? » (Difficile, argumentatif, 743 mots), « La radio de grand-papa Rosaire » (Difficile, nouvelle, 1 062 mots) — 10 questions + 2 réponses écrites chacun, dans le catalogue d'impression.
 - Testé : 145 000 questions, 0 problème ; navigateur 59/59.
 
+### Étape U : Grands classiques (domaine public) — ✅ publié 2026-12-02, ⏳ à confirmer par le parent
+- Français → « 📜 Grands classiques » : Facile = trois fables de La Fontaine (vers par vers) ; Intermédiaire = La chèvre de monsieur Seguin (Daudet) ; Difficile = La Parure (Maupassant). Textes intégraux de Wikisource, 10 questions + 2 réponses écrites originales par texte, dans le catalogue d'impression.
+- Testé : navigateur 60/60.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.

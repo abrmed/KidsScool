@@ -17,7 +17,7 @@ function Lignes({ n }: { n: number }) {
   );
 }
 
-const UNITES_LECTURE = ["comprehension", "roman"];
+const UNITES_LECTURE = ["comprehension", "roman", "classiques"];
 const pages = (n: number) => `≈ ${String(n).replace(".", ",")} page${n > 1 ? "s" : ""}`;
 
 /** Résumé des exercices d'un texte (« 7 choix · 1 chronologie · 2 réponses écrites »). */
@@ -157,14 +157,14 @@ export function Impression() {
               {texte.paragraphes.map((p, i) =>
                 marge && estLecture && !corrige ? (
                   <div key={i} className="mt-2 grid grid-cols-[1fr_32%] gap-3 break-inside-avoid">
-                    <p className="leading-relaxed"><strong>{i + 1}.</strong> {p}</p>
+                    <p className="whitespace-pre-line leading-relaxed"><strong>{i + 1}.</strong> {p}</p>
                     <div aria-hidden className="border-l-2 border-gray-400 pl-2">
                       <p className="text-[10px] font-bold uppercase text-gray-500">Mes notes</p>
                       {Array.from({ length: Math.max(3, Math.round(p.length / 75)) }, (_, k) => <div key={k} className="h-7 border-b border-dashed border-gray-300" />)}
                     </div>
                   </div>
                 ) : (
-                  <p key={i} className="mt-2 leading-relaxed"><strong>{i + 1}.</strong> {p}</p>
+                  <p key={i} className="mt-2 whitespace-pre-line leading-relaxed"><strong>{i + 1}.</strong> {p}</p>
                 ),
               )}
             </section>
