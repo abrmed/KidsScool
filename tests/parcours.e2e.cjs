@@ -30,12 +30,19 @@ async function valider(p) {
   return txt;
 }
 
-async function faireLecon(p, nombre) {
+/** Fenêtre « Envoie tes résultats à tes parents » (quand la fiche n'est pas partie) : « Plus tard ». */
+async function fermerRappel(p) {
+  await p.waitForTimeout(300);
+  if (await p.isVisible('[role="dialog"] >> text=Plus tard')) await p.click('[role="dialog"] >> text=Plus tard');
+}
+
+async function faireLecon(p, nombre, { garderRappel = false } = {}) {
   for (let i = 0; i < nombre; i++) {
     await repondreAuHasard(p);
     await valider(p);
   }
   await p.waitForSelector("text=Ton score");
+  if (!garderRappel) await fermerRappel(p);
 }
 
 const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.screenshot({ path: `${S}/${nom}.png`, fullPage: true }); };
@@ -78,7 +85,9 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await capture(p, S, "s3b-irreguliers");
   await p.goto(URL + "/matiere/?m=maths"); await p.waitForSelector("text=Résolution de problèmes");
   ok(true, "Maths : unité « Résolution de problèmes » présente");
-  await p.click('a[href*="u=situations&n=2"]'); await p.waitForSelector("text=Ta démarche");
+  await p.click('a[href*="u=situations&n=2"]'); await p.waitForSelector("text=1/4");
+  // Au niveau Facile, certaines situations sont à choix multiple : on recharge jusqu'à tomber sur une question avec démarche.
+  for (let i = 0; i < 15 && !(await p.locator("#demarche").count()); i++) { await p.reload(); await p.waitForSelector("text=1/4"); }
   ok(await p.locator("button", { hasText: /^Valider$/ }).isDisabled(), "Situation-problème : impossible de valider sans démarche");
   await p.fill("#demarche", "1) Il manque 1 155 $.\n2) 1 155 ÷ 1,25 = 924");
   await p.fill("#reponse", "924");
@@ -104,6 +113,10 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
     } else if (/Pourquoi/.test(await valider(p))) explications++;
   }
   await p.waitForSelector("text=Ton score");
+  await p.waitForSelector('[role="dialog"] >> text=Envoie tes résultats à tes parents', { timeout: 5000 }).catch(() => {});
+  ok(await p.isVisible('[role="dialog"] >> text=Envoie tes résultats à tes parents'), "Fin de module : fenêtre « Envoie tes résultats à tes parents » si la fiche n'est pas partie");
+  await capture(p, S, "s5h-rappel-envoi");
+  await p.click('[role="dialog"] >> text=Plus tard');
   const fin = await p.textContent("main");
   ok(/\d(,5)?\/8/.test(fin), "Fin de leçon : le score s'affiche");
   ok(explications === 8, "Correction immédiate : chaque réponse est validée avec une explication (8/8)");
@@ -133,7 +146,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   const retro = await valider(p);
   ok(/exemple de bonne réponse/i.test(retro), "Réponse rédigée : commentaires et exemple de bonne réponse affichés tout de suite");
   await repondreAuHasard(p); await valider(p);
-  await p.waitForSelector("text=Ton score");
+  await p.waitForSelector("text=Ton score"); await fermerRappel(p);
   ok(await p.isVisible("text=Tes parents vont lire tes réponses écrites"), "Fin de lecture : l'élève sait que ses parents vont lire ses réponses");
   await p.click("text=Copier le lien");
   await p.waitForSelector("text=Lien copié");
@@ -185,7 +198,14 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   const lienInstall = await p.evaluate(() => navigator.clipboard.readText());
   const ctxE = await b.newContext({ ...tel });
   // Simule la fenêtre de partage du téléphone (Messages, etc.) pour vérifier l'envoi automatique.
-  await ctxE.addInitScript(() => { window.__partages = []; navigator.share = async (d) => { window.__partages.push(d); }; });
+  await ctxE.addInitScript(() => {
+    window.__partages = [];
+    navigator.share = async (d) => {
+      // « refus » : simule un enfant qui ferme la fenêtre d'envoi sans envoyer (une seule fois).
+      if (sessionStorage.getItem("refus") === "1") { sessionStorage.removeItem("refus"); throw new DOMException("annulé", "AbortError"); }
+      window.__partages.push(d);
+    };
+  });
   const pe = await ctxE.newPage();
   await pe.goto(lienInstall); await pe.waitForSelector("text=Installer mon profil");
   await capture(pe, S, "s7b-installation");
@@ -199,7 +219,15 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await faireLecon(pe, 8);
   const partages = await pe.evaluate(() => window.__partages);
   ok(partages.length === 1 && partages[0].url.includes("/parents/#fiche="), "Fin de module : la fenêtre d'envoi de la fiche s'ouvre automatiquement");
-  ok(await pe.isVisible("text=Ta fiche est partie chez tes parents"), "Fin de module : l'enfant voit que sa fiche est partie");
+  ok(await pe.isVisible("text=Ta fiche est partie chez tes parents") && !(await pe.isVisible('[role="dialog"]')), "Fin de module : l'enfant voit que sa fiche est partie (pas de rappel)");
+  // L'enfant ferme la fenêtre d'envoi sans envoyer : le rappel s'affiche, il envoie depuis le rappel
+  await pe.evaluate(() => sessionStorage.setItem("refus", "1"));
+  await pe.goto(URL + "/lecon/?m=maths&u=operations&n=2"); await pe.waitForSelector("text=1/8");
+  await faireLecon(pe, 8, { garderRappel: true });
+  await pe.waitForSelector('[role="dialog"] >> text=pas encore partie');
+  ok(true, "Envoi annulé : la fenêtre de rappel demande d'envoyer les résultats");
+  await pe.click('[role="dialog"] >> text=Envoyer à mes parents'); await pe.waitForSelector("text=Ta fiche est partie chez tes parents");
+  ok((await pe.evaluate(() => window.__partages.length)) === 1 && !(await pe.isVisible('[role="dialog"]')), "Envoi annulé : envoyé depuis la fenêtre de rappel");
   await capture(pe, S, "s6b-envoi-auto");
   await ctxE.close();
 
@@ -288,6 +316,11 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(await p.locator("text=Démo Élève 2").count() === 1, "Qui joue ? : les deux enfants apparaissent");
   await p.click("text=Démo Élève >> nth=0"); await p.fill("#code-secret", "1357"); await p.click("text=Entrer");
   await p.waitForSelector("text=nouveau message");
+  ok(await p.isVisible("text=pas encore envoyés à tes parents"), "Accueil : rappel des résultats pas encore envoyés");
+  await capture(p, S, "s8a-rappel-accueil");
+  await p.click("text=Envoyer maintenant"); await p.waitForSelector("text=Lien copié");
+  const tout = await p.evaluate(() => navigator.clipboard.readText());
+  ok((tout.match(/#fiche=/g) || []).length >= 2 && !(await p.isVisible("text=pas encore envoyé")), "Accueil : toutes les fiches envoyées en un seul message");
   await p.click("text=nouveau message"); await p.waitForSelector("text=Messages de mes parents");
   await p.locator("article button").first().click();
   const msg = await p.textContent("main");

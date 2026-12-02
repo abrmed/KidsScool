@@ -55,6 +55,8 @@ export type Resultat = {
   reponses: ReponseEleve[];
   /** Fiche reçue d'un autre appareil (importée par un parent). */
   importee?: boolean;
+  /** Envoi de la fiche aux parents : « attente » tant que l'enfant ne l'a pas envoyée (rappel sur son accueil). */
+  envoi?: "attente" | "fait";
   revue?: Revue;
   /** Annotations de l'élève sur le texte de lecture (par identifiant de texte). */
   annotations?: Record<string, Annotation>;
@@ -160,6 +162,14 @@ export const nouvelId = () =>
 const jourLocal = (t = Date.now()) => new Date(t).toLocaleDateString("fr-CA", { timeZone: "America/Toronto" });
 
 /** Enregistre une leçon terminée : résultat détaillé, étoiles, points et série de jours. */
+/** Fiches pas encore envoyées aux parents par cet enfant. */
+export const fichesNonEnvoyees = (d: Donnees, profilId: string) =>
+  d.resultats.filter((r) => r.profilId === profilId && r.envoi === "attente" && !r.importee);
+
+export function marquerEnvoyees(ids: string[]) {
+  modifier((d) => ({ ...d, resultats: d.resultats.map((r) => (ids.includes(r.id) ? { ...r, envoi: "fait" as const } : r)) }));
+}
+
 export function enregistrerResultat(r: Resultat, etoilesGagnees: number) {
   modifier((d) => {
     const cle = `${r.matiere}/${r.uniteId}`;

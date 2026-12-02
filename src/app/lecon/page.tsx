@@ -13,7 +13,7 @@ import { NOMS_NIVEAUX, type Annotation, type Niveau, type Question } from "@/con
 import { afficherScore, bonneReponse, etoiles, evaluer } from "@/lib/correction";
 import { encoderFiche, lienFiche } from "@/lib/fiche";
 import { uniteDeRevision } from "@/lib/revision";
-import { enregistrerResultat, nouvelId, pointsLecon, useDonnees, type ReponseEleve, type Resultat } from "@/lib/stockage";
+import { enregistrerResultat, marquerEnvoyees, nouvelId, pointsLecon, useDonnees, type ReponseEleve, type Resultat } from "@/lib/stockage";
 
 export default function PageLecon() {
   return (
@@ -102,6 +102,7 @@ function Lecon() {
     const score = nouvelles.reduce((t, r) => t + (r.points ?? 0), 0);
     return {
       id: nouvelId(),
+      envoi: "attente",
       profilId: profil!.id,
       prenom: profil!.prenom,
       matiere: matiere.id,
@@ -134,7 +135,7 @@ function Lecon() {
       if (pret && typeof navigator !== "undefined" && navigator.share) {
         navigator
           .share({ title: "KidsSchool : fiche de résultats", text: texteFiche(r), url: pret.lien })
-          .then(() => setEnvoi("envoyee"))
+          .then(() => { setEnvoi("envoyee"); marquerEnvoyees([r.id]); })
           .catch((e: Error) => setEnvoi(e.name === "AbortError" ? "annulee" : "impossible"));
       } else {
         setEnvoi("impossible");
@@ -470,6 +471,8 @@ function EcranFin({ resultat, retour, envoi }: { resultat: Resultat; retour: str
   const nb = etoiles(resultat.score, resultat.total);
   const msg = MESSAGES[nb];
   const [etat, setEtat] = useState<string | null>(null);
+  const [plusTard, setPlusTard] = useState(false);
+  const envoyee = envoi === "envoyee" || etat === "Fiche envoyée ! 📨" || etat?.startsWith("Lien copié");
 
   async function envoyer() {
     const lien = lienFiche(await encoderFiche(resultat));
@@ -477,6 +480,7 @@ function EcranFin({ resultat, retour, envoi }: { resultat: Resultat; retour: str
       if (navigator.share) {
         await navigator.share({ title: "KidsSchool : fiche de résultats", text: texteFiche(resultat), url: lien });
         setEtat("Fiche envoyée ! 📨");
+        marquerEnvoyees([resultat.id]);
         return;
       }
     } catch (e) {
@@ -489,6 +493,7 @@ function EcranFin({ resultat, retour, envoi }: { resultat: Resultat; retour: str
     try {
       await navigator.clipboard.writeText(lienFiche(await encoderFiche(resultat)));
       setEtat("Lien copié ✓ Colle-le dans un message à un parent.");
+      marquerEnvoyees([resultat.id]);
     } catch {
       setEtat("Impossible de copier sur cet appareil.");
     }
@@ -523,7 +528,7 @@ function EcranFin({ resultat, retour, envoi }: { resultat: Resultat; retour: str
       </p>
 
       <div className="relative flex w-full flex-col gap-3">
-        {envoi === "envoyee" || etat === "Fiche envoyée ! 📨" ? (
+        {envoyee ? (
           <p role="status" className="rounded-2xl bg-emerald-100 px-4 py-3 font-bold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">✅ Ta fiche est partie chez tes parents !</p>
         ) : (
           <>
@@ -533,11 +538,28 @@ function EcranFin({ resultat, retour, envoi }: { resultat: Resultat; retour: str
           </>
         )}
         {etat && etat !== "Fiche envoyée ! 📨" && <p role="status" className="font-semibold text-succes">{etat}</p>}
+        {plusTard && !envoyee && <p className="text-sm font-semibold text-texte-doux">⏰ On te le rappellera sur ton accueil.</p>}
         <div className="grid grid-cols-2 gap-3">
           <Link href={retour} className={boutonSecondaire}>🗺️ Mon chemin</Link>
           <button type="button" onClick={() => window.location.reload()} className={boutonSecondaire}>🔁 Rejouer</button>
         </div>
       </div>
+
+      {/* Fenêtre de rappel : tant que la fiche n'est pas envoyée (envoi annulé ou impossible), on demande à l'enfant de l'envoyer. */}
+      {!envoyee && !plusTard && envoi !== null && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="titre-envoi">
+          <div className="w-full max-w-md animate-apparaitre rounded-[2rem] bg-surface p-6 text-center shadow-2xl">
+            <p className="text-6xl" aria-hidden>📨</p>
+            <h2 id="titre-envoi" className="mt-2 text-2xl font-bold">Envoie tes résultats à tes parents !</h2>
+            <p className="mt-2 font-semibold text-texte-doux">
+              {envoi === "annulee" ? "Ta fiche n'est pas encore partie. " : ""}Touche le bouton, choisis Messages (ou un parent), puis appuie sur Envoyer.
+            </p>
+            <button type="button" onClick={envoyer} className={`${boutonPrincipal} mt-5 w-full`}>📨 Envoyer à mes parents</button>
+            {!navigator.share && <button type="button" onClick={copier} className={`${boutonSecondaire} mt-3 w-full`}>🔗 Copier le lien</button>}
+            <button type="button" onClick={() => setPlusTard(true)} className="mt-3 w-full rounded-2xl py-2 text-sm font-bold text-texte-doux">Plus tard</button>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

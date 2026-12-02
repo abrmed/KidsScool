@@ -193,6 +193,12 @@
 - Les 6 onglets tiennent sur 2 lignes de 3 au téléphone (1 ligne à l'ordinateur), texte un peu plus petit ; « Importer une fiche » devient « 📥 Importer ».
 - Testé : iPhone SE et iPhone 13 (aucun défilement, aucun nom coupé) ; navigateur 54/54.
 
+### Étape Q : rappel d'envoi des résultats — ✅ 2026-12-02
+- Fin de module : si la fenêtre d'envoi a été fermée sans envoyer (ou n'existe pas sur l'appareil), une fenêtre « 📨 Envoie tes résultats à tes parents ! » s'ouvre par-dessus le score (Envoyer à mes parents · Plus tard).
+- Accueil de l'enfant : bandeau orange « Tu as N résultats pas encore envoyés à tes parents » + « Envoyer maintenant » (un seul message avec un lien par fiche). Seuls les modules faits à partir d'aujourd'hui sont suivis.
+- Test rendu fiable : au niveau Facile, la première situation-problème peut être à choix multiple (le test recharge jusqu'à une question avec démarche).
+- Testé : navigateur 59/59 (4 fois de suite) ; envoi réussi, envoi annulé puis envoyé depuis le rappel, rappel sur l'accueil.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Fermer les anciens services : supprimer le projet Supabase (il contient encore 2 comptes), révoquer le jeton.
 2. (fait) Mise en ligne sur GitHub Pages.

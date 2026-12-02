@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Avatar, Chargement, LienRetour, Page } from "@/components/ui";
 import { MATIERES, NIVEAUX } from "@/contenu";
-import { changerCodeJoueur, codeValide, formatCodeValide, niveauXp, revisionsDe, serieActuelle, useDonnees, type Profil } from "@/lib/stockage";
+import { encoderFiche, lienFiche } from "@/lib/fiche";
+import { changerCodeJoueur, codeValide, fichesNonEnvoyees, formatCodeValide, marquerEnvoyees, niveauXp, revisionsDe, serieActuelle, useDonnees, type Profil, type Resultat } from "@/lib/stockage";
 import { champ } from "@/components/ui";
 
 const DEGRADES = {
@@ -58,6 +59,8 @@ export default function AccueilEleve() {
           <p className="mt-2 text-xs font-semibold text-white/80">{100 - dansNiveau} points avant le niveau {niveau + 1}</p>
         </div>
       </section>
+
+      <RappelEnvoi fiches={fichesNonEnvoyees(d, profil.id)} />
 
       <Link
         href="/messages/"
@@ -119,6 +122,34 @@ export default function AccueilEleve() {
 
       <ChangerMonCode profil={profil} />
     </Page>
+  );
+}
+
+/** Rappel : fiches de résultats pas encore envoyées aux parents ; un seul message les envoie toutes. */
+function RappelEnvoi({ fiches }: { fiches: Resultat[] }) {
+  const [etat, setEtat] = useState<string | null>(null);
+  if (!fiches.length) return etat ? <p role="status" className="rounded-2xl bg-emerald-100 px-4 py-3 font-bold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100">{etat}</p> : null;
+  async function toutEnvoyer() {
+    const lignes = await Promise.all(fiches.map(async (r) => `• ${r.uniteTitre} (${r.matiereNom}) : ${lienFiche(await encoderFiche(r))}`));
+    const texte = `${fiches[0].prenom} t'envoie ${fiches.length} fiche${fiches.length > 1 ? "s" : ""} de résultats KidsSchool :\n${lignes.join("\n")}`;
+    const partage = "share" in navigator;
+    try {
+      if (partage) await navigator.share({ title: "KidsSchool : fiches de résultats", text: texte });
+      else await navigator.clipboard.writeText(texte);
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+      return setEtat("Impossible d'envoyer sur cet appareil.");
+    }
+    marquerEnvoyees(fiches.map((r) => r.id));
+    setEtat(partage ? "✅ Tes fiches sont parties chez tes parents !" : "✅ Lien copié : colle-le dans un message à un parent.");
+  }
+  return (
+    <section className="flex flex-col gap-3 rounded-3xl bg-linear-to-r from-amber-300 to-orange-400 p-4 text-amber-950 shadow-sm ring-1 ring-amber-400" aria-labelledby="titre-rappel">
+      <p id="titre-rappel" className="font-titre text-lg font-semibold">
+        📨 Tu as {fiches.length} résultat{fiches.length > 1 ? "s" : ""} pas encore envoyé{fiches.length > 1 ? "s" : ""} à tes parents
+      </p>
+      <button type="button" onClick={toutEnvoyer} className="h-12 rounded-2xl bg-white/90 font-bold text-amber-950 shadow hover:bg-white">Envoyer maintenant</button>
+    </section>
   );
 }
 
