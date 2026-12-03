@@ -322,7 +322,7 @@ function CarteQuestion({
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            inputMode={question.format === "nombre" ? "decimal" : "text"}
+            inputMode="text"
             placeholder="Écris ta réponse ici"
             value={valeur}
             readOnly={!!correction}

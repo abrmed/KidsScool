@@ -5,7 +5,7 @@ import { MATIERES, NIVEAUX_CONTENU as NIVEAUX, QUESTIONS_PAR_LECON, trouverTexte
 import { cleQuestion, creerHasard } from "../src/contenu/outils";
 import { prochaineEtape, reussite } from "../src/contenu/parcours";
 import { bonneReponse, estCorrecte, evaluer } from "../src/lib/correction";
-import type { EtapeFaite, QuestionDictee, QuestionRedaction } from "../src/contenu/types";
+import type { EtapeFaite, Question, QuestionDictee, QuestionRedaction } from "../src/contenu/types";
 
 let erreurs = 0;
 let verifiees = 0;
@@ -90,6 +90,14 @@ for (const m of MATIERES) if (m.parcours) {
   const chapitres = hist.map((e) => e.lecture?.texteId).filter((t) => t?.startsWith("phare-"));
   if (chapitres.join() !== ["phare-1", "phare-2", "phare-3", "phare-4", "phare-5"].join()) signaler(`Parcours ${m.id} : chapitres du roman ${chapitres.join()}`);
   if (new Set(hist.map((e) => e.lecture?.texteId)).size < 15) signaler(`Parcours ${m.id} : trop peu de textes différents`);
+}
+
+// Réponses négatives tapées avec le clavier normal du téléphone (tiret, signe moins, espace).
+{
+  const neg: Question = { type: "saisie", format: "nombre", consigne: "", enonce: "", explication: "", acceptees: ["-5"] };
+  cas("nombre négatif « -5 »", evaluer(neg, "-5").points === 1);
+  cas("nombre négatif « − 5 »", evaluer(neg, "− 5").points === 1);
+  cas("nombre négatif « –5 »", evaluer(neg, "–5").points === 1);
 }
 
 console.log(`${verifiees} questions vérifiées, ${erreurs} problème(s).`);

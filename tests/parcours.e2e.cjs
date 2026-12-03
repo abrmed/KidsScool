@@ -126,6 +126,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(await p.locator("button", { hasText: /^Valider$/ }).isDisabled(), "Situation-problème : impossible de valider sans démarche");
   await p.fill("#demarche", "1) Il manque 1 155 $.\n2) 1 155 ÷ 1,25 = 924");
   await p.fill("#reponse", "924");
+  ok((await p.getAttribute("#reponse", "inputmode")) === "text", "Maths : clavier normal pour la réponse (le signe − est disponible)");
   await p.locator("button", { hasText: /^Valider$/ }).click(); await p.waitForSelector('[role="status"]');
   ok(/Solution complète/.test(await p.textContent('[role="status"]')), "Situation-problème : la solution complète s'affiche après la réponse");
   await capture(p, S, "s3c-situation");

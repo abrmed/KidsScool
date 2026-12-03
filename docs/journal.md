@@ -238,6 +238,10 @@
 - Le parent n'aimait pas la liste de cartes : retour aux grosses bulles rondes en zigzag (une par activité), bannière de couleur par étape (difficulté, message), « À toi ! » sur l'activité à faire.
 - Testé : navigateur 73/73.
 
+### Étape Y : clavier normal pour les réponses — ✅ publié 2026-12-03, ⏳ à confirmer par le parent
+- En maths, le clavier numérique du téléphone n'avait pas le signe −. Le champ de réponse utilise maintenant le clavier normal ; « -5 », « − 5 » et « –5 » sont acceptés.
+- Testé : vérificateur 0 problème ; navigateur 74/74.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.
