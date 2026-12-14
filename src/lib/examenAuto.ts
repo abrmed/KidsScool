@@ -74,26 +74,35 @@ function leurres(k: MotCle, tous: MotCle[], h: () => number): string[] {
   return pris;
 }
 
-/** Crée jusqu'à `maximum` questions à partir du texte. Renvoie [] si le texte est trop court. */
-export function genererQuestions(texte: string, maximum = 10, graine = Date.now()): Question[] {
+/** Banque de questions tirée du texte : pour chaque phrase, plusieurs mots-clés (mot à choisir, mot à écrire)
+ *  et un vrai ou faux (vrai, ou faux avec un mot piège). Chaque séance en pioche une partie (voir `revision.ts`).
+ *  Renvoie [] si le texte est trop court. */
+export function genererQuestions(texte: string, maximum = 300, graine = Date.now()): Question[] {
   const h = creerHasard(graine);
   const phrases = decouperPhrases(texte).map((p) => ({ p, cles: motsCles(p).sort((a, b) => b.score - a.score) })).filter((x) => x.cles.length);
   const tous = phrases.flatMap((x) => x.cles);
   const questions: Question[] = [];
-  const choisies = phrases.length > maximum ? melanger(h, phrases).slice(0, maximum) : phrases;
-  choisies.forEach(({ p, cles }, i) => {
-    const k = cles[Math.floor(h() * Math.min(2, cles.length))];
-    const autres = leurres(k, tous, h);
+  const vues = new Set<string>();
+  const ajouter = (q: Question) => {
+    const cle = `${q.consigne}|${q.enonce}`;
+    if (!vues.has(cle)) { vues.add(cle); questions.push(q); }
+  };
+  for (const { p, cles } of phrases) {
     const explication = `D'après la fiche : « ${p} »`;
-    const sorte = i % 4 === 2 ? "vraifaux" : i % 4 === 3 ? "saisie" : "choix";
-    if (sorte === "vraifaux" && autres.length) {
-      const vrai = h() < 0.5;
-      questions.push({ type: "choix", consigne: "Vrai ou faux ?", enonce: vrai ? p : remplacer(p, k, autres[0]), bonne: vrai ? "Vrai" : "Faux", autres: [vrai ? "Faux" : "Vrai"], explication });
-    } else if (sorte === "choix" && autres.length) {
-      questions.push({ type: "choix", consigne: "Choisis le mot qui complète la phrase", enonce: trou(p, k), bonne: k.mot, autres, explication });
-    } else {
-      questions.push({ type: "saisie", consigne: "Écris le mot qui manque", enonce: trou(p, k), acceptees: [k.mot], explication });
-    }
-  });
-  return questions;
+    // Jusqu'à 3 mots-clés différents par phrase (les plus importants : nombres, noms propres, mots longs).
+    const choisis: MotCle[] = [];
+    for (const k of cles) if (choisis.length < 3 && !choisis.some((x) => normaliser(x.mot) === normaliser(k.mot))) choisis.push(k);
+    choisis.forEach((k, j) => {
+      const autres = leurres(k, tous, h);
+      if (autres.length) ajouter({ type: "choix", consigne: "Choisis le mot qui complète la phrase", enonce: trou(p, k), bonne: k.mot, autres, explication });
+      ajouter({ type: "saisie", consigne: "Écris le mot qui manque", enonce: trou(p, k), acceptees: [k.mot], explication });
+      // Vrai ou faux : la phrase exacte une fois, puis des phrases piégées (un mot remplacé).
+      if (j === 0) ajouter({ type: "choix", consigne: "Vrai ou faux ?", enonce: p, bonne: "Vrai", autres: ["Faux"], explication });
+      if (autres.length) ajouter({ type: "choix", consigne: "Vrai ou faux ?", enonce: remplacer(p, k, autres[0]), bonne: "Faux", autres: ["Vrai"], explication: `${explication} Le mot juste est « ${k.mot} ».` });
+    });
+  }
+  return questions.slice(0, maximum);
 }
+
+/** Nombre de questions par séance : tout l'examen s'il est court, sinon 25 (réglable par le parent). */
+export const PAR_SEANCE = 25;

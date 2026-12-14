@@ -353,6 +353,10 @@ function EditeurExamen({ examen, aVerifier, onAnnuler, onEnregistrer }: { examen
   const [notes, setNotes] = useState(examen?.notes ?? "");
   const [brouillons, setBrouillons] = useState<Brouillon[]>(examen ? examen.questions.map(versBrouillon) : [vide()]);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [parSeance, setParSeance] = useState(examen?.parSeance ? String(examen.parSeance) : "");
+  // Grande banque (examen scanné) : liste compacte, une question s'ouvre pour la modifier.
+  const [ouverte, setOuverte] = useState<number | null>(null);
+  const compacte = brouillons.length > 12;
   const maj = (i: number, champs: Partial<Brouillon>) => setBrouillons(brouillons.map((b, k) => (k === i ? { ...b, ...champs } : b)));
 
   return (
@@ -364,7 +368,8 @@ function EditeurExamen({ examen, aVerifier, onAnnuler, onEnregistrer }: { examen
         const incomplete = questions.findIndex((q) => !q);
         if (!titre.trim()) return setErreur("Donne un titre à l'examen.");
         if (incomplete >= 0) return setErreur(`La question ${incomplete + 1} est incomplète.`);
-        onEnregistrer({ id: examen?.id ?? nouvelId(), titre: titre.trim(), notes: notes.trim() || undefined, questions: questions as Question[], creeLe: examen?.creeLe ?? Date.now() });
+        const n = Number(parSeance);
+        onEnregistrer({ id: examen?.id ?? nouvelId(), titre: titre.trim(), notes: notes.trim() || undefined, questions: questions as Question[], creeLe: examen?.creeLe ?? Date.now(), parSeance: n >= 5 ? Math.round(n) : undefined });
       }}
     >
       <div className="flex flex-col gap-3 rounded-3xl bg-surface p-5 ring-2 ring-primaire">
@@ -379,9 +384,23 @@ function EditeurExamen({ examen, aVerifier, onAnnuler, onEnregistrer }: { examen
         <input id="titre-examen" className={champ} value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="ex. Chapitre 3 — La Nouvelle-France" />
         <label htmlFor="notes-examen" className="font-semibold">Fiche de révision (facultatif)</label>
         <textarea id="notes-examen" className={`${champ} h-auto min-h-28 py-3 text-base`} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Les notions importantes du cahier, que l'enfant lira avant l'examen." />
+        <label htmlFor="par-seance" className="font-semibold">Questions par séance</label>
+        <input id="par-seance" type="number" min={5} max={200} inputMode="numeric" className={champ} value={parSeance} onChange={(e) => setParSeance(e.target.value)} placeholder={`Automatique : ${brouillons.length <= 30 ? brouillons.length : 25}`} />
+        <p className="text-sm text-texte-doux">
+          Banque de <strong>{brouillons.length} questions</strong>. À chaque séance, l&apos;enfant en reçoit une partie au hasard : d&apos;abord celles qu&apos;il n&apos;a jamais vues, puis il revient sur les autres.
+        </p>
       </div>
 
-      {brouillons.map((b, i) => (
+      {compacte && <p className="text-sm font-semibold text-texte-doux">Touche une question pour la corriger ; ✕ pour la retirer.</p>}
+      {brouillons.map((b, i) => compacte && ouverte !== i ? (
+        <div key={i} className="flex items-start gap-2 rounded-2xl bg-surface p-3 ring-1 ring-bordure">
+          <button type="button" className="flex-1 text-left text-sm" onClick={() => setOuverte(i)}>
+            <span className="font-bold">{i + 1}. {b.type === "vraifaux" ? "Vrai ou faux : " : ""}{b.enonce}</span>
+            <span className="block text-emerald-700 dark:text-emerald-300">→ {b.bonne}</span>
+          </button>
+          <button type="button" aria-label={`Retirer la question ${i + 1}`} className="rounded-xl px-2 font-bold text-rose-600" onClick={() => { setBrouillons(brouillons.filter((_, k) => k !== i)); setOuverte(null); }}>✕</button>
+        </div>
+      ) : (
         <fieldset key={i} className="flex flex-col gap-2 rounded-3xl bg-surface p-4 ring-1 ring-bordure">
           <legend className="sr-only">Question {i + 1}</legend>
           <div className="flex flex-wrap items-center justify-between gap-2">

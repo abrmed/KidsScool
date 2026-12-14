@@ -106,6 +106,8 @@ export type ExamenRevision = {
   notes?: string;
   questions: Question[];
   creeLe: number;
+  /** Questions par séance (pioche dans la banque de l'examen). Absent : tout si ≤ 30 questions, sinon 25. */
+  parSeance?: number;
   /** Examen créé par le scanner, pas encore relu par le parent : les enfants ne le voient pas. */
   aVerifier?: boolean;
 };

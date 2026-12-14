@@ -390,8 +390,8 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(/volcan/i.test(lu) && /magma/i.test(lu), "Scanner : le texte de la photo est lu dans le navigateur");
   await p.fill("#titre-scan", "DÉMO Les volcans"); await p.click("text=Créer l'examen avec ce texte");
   await p.waitForSelector("text=Vérifie l'examen proposé");
-  const nbQ = await p.locator('[aria-label^="Énoncé de la question"]').count();
-  ok(nbQ >= 3, `Scanner : examen proposé à vérifier (${nbQ} questions)`);
+  const nbQ = Number((await p.textContent("main")).match(/Banque de (\d+) questions/)?.[1] ?? 0);
+  ok(nbQ >= 30, `Scanner : grande banque de questions proposée à vérifier (${nbQ} questions)`);
   await capture(p, S, "s7g-scan-examen");
   await p.locator("button", { hasText: /^Annuler$/ }).click();
   ok(await p.isVisible("text=Pas encore relu : les enfants ne le voient pas"), "Scanner : examen gardé même si le parent quitte sans enregistrer (marqué « à vérifier »)");
@@ -410,6 +410,7 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(accueilK.includes("DÉMO Sciences") && !accueilK.includes("DÉMO Univers social"), "Révisions : la matière arrive toute seule sur l'appareil de l'enfant assigné (sans lien)");
   await pk.click("text=DÉMO Sciences"); await pk.waitForSelector("text=DÉMO Les volcans");
   ok(await pk.locator("text=Commencer l'examen").count() === 2, "Révisions : l'enfant voit les 2 examens relus");
+  ok(await pk.isVisible("text=25 questions par séance"), "Révisions : 25 questions par séance, piochées dans la banque");
   await capture(pk, S, "s7i-revision-enfant");
   await ctxK.close();
   await p.click("text=Toutes les matières");

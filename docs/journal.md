@@ -253,6 +253,12 @@
 - « Qui joue ? » → toucher l'enfant → « 🔒 Je suis un parent » → code parent : ouvre son profil, et permet de lui donner un nouveau code. Espace parents → Joueurs → « 👀 Ouvrir son profil ».
 - Testé : navigateur 81/81.
 
+### Étape AB : révisions plus longues et plus exigeantes — ✅ publié 2026-12-14, ⏳ à confirmer par le parent
+- Accès parent confirmé (« ça fonctionne »). Demande : 10 questions, c'est trop peu pour réviser.
+- Choix du parent : **grande banque** + **questions « de prof » préparées par Claude** à partir des photos qu'il enverra (examen JSON dans `revisions-privees/`, lien d'import).
+- Le scan crée maintenant toutes les questions possibles (ex. 8 phrases → 80 questions) ; chaque séance en tire 25 (réglable), celles jamais vues d'abord, une par phrase. Liste compacte pour la relecture du parent.
+- Testé : navigateur 82/82.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { Chargement, LienRetour, Page, boutonPrincipal } from "@/components/ui";
+import { questionsParSeance } from "@/lib/revision";
 import { examensPrets, useDonnees } from "@/lib/stockage";
 
 export default function PageRevision() {
@@ -47,7 +48,7 @@ function Revision() {
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-2xl font-semibold">{e.titre}</h2>
                 <span className="text-sm font-bold text-texte-doux">
-                  {e.questions.length} questions{meilleur !== null ? ` · meilleur score : ${Math.round(meilleur * 100)} %` : ""}
+                  {questionsParSeance(e) < e.questions.length ? `${questionsParSeance(e)} questions par séance · banque de ${e.questions.length}` : `${e.questions.length} questions`}{meilleur !== null ? ` · meilleur score : ${Math.round(meilleur * 100)} %` : ""}
                 </span>
               </div>
               {e.notes?.trim() && (
