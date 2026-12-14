@@ -248,6 +248,11 @@
 - Corrections : scanner dans la matière ; examen scanné gardé tout de suite, marqué « à vérifier » et caché aux enfants jusqu'à « Enregistrer » (bouton aussi en haut) ; photos réduites avant lecture ; étapes de chargement affichées ; les révisions partent **toutes seules** par la boîte chiffrée (comme les résultats) et l'enfant est retrouvé par identifiant ou prénom ; le lien reste en secours.
 - Testé : vérificateur 0 problème ; navigateur 78/78 (scan dans la matière, examen gardé, arrivée automatique sur un appareil neuf, matière non assignée invisible).
 
+### Étape AA : le parent ouvre le profil d'un enfant — ✅ publié 2026-12-14, ⏳ à confirmer par le parent
+- Demande : les enfants ont changé leur code, le parent ne pouvait plus voir leur profil.
+- « Qui joue ? » → toucher l'enfant → « 🔒 Je suis un parent » → code parent : ouvre son profil, et permet de lui donner un nouveau code. Espace parents → Joueurs → « 👀 Ouvrir son profil ».
+- Testé : navigateur 81/81.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.

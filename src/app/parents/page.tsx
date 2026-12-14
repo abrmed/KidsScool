@@ -1,6 +1,7 @@
 "use client";
 // Espace parents : protégé par le code parent. Corrections détaillées, joueurs, réglages.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CreerCodeParent } from "@/components/CreerCodeParent";
 import { Impression } from "@/components/Impression";
@@ -390,6 +391,7 @@ function Importer({ onFiche }: { onFiche: (r: Resultat) => void }) {
 }
 
 function Joueurs({ d }: { d: Donnees }) {
+  const router = useRouter();
   const [edition, setEdition] = useState<string | null>(null);
   const [nouveauCode, setNouveauCode] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -441,6 +443,13 @@ function Joueurs({ d }: { d: Donnees }) {
                   }}
                 >
                   📲 Lien d&apos;installation
+                </button>
+                <button
+                  type="button"
+                  className="rounded-xl px-3 py-2 text-sm font-bold ring-1 ring-bordure hover:bg-primaire-doux"
+                  onClick={() => { modifier((x) => ({ ...x, profilActif: p.id })); router.push("/accueil/"); }}
+                >
+                  👀 Ouvrir son profil
                 </button>
                 <button type="button" onClick={() => { setEdition(p.id); setNouveauCode(""); setMessage(null); }} className="rounded-xl px-3 py-2 text-sm font-bold ring-1 ring-bordure hover:bg-primaire-doux">
                   🔑 {p.code ? "Changer son code" : "Définir son code"}

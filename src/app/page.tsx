@@ -8,7 +8,7 @@ import { CreerCodeParent } from "@/components/CreerCodeParent";
 import { FormulaireJoueur } from "@/components/FormulaireJoueur";
 import { Avatar, Chargement, boutonPrincipal, boutonSecondaire, champ } from "@/components/ui";
 import { decoderInstallation, decoderRevisions, type Installation } from "@/lib/fiche";
-import { codeValide, installerProfils, installerRevisions, lireDonnees, modifier, useDonnees, type MatiereRevision, type Profil } from "@/lib/stockage";
+import { changerCodeJoueur, codeValide, formatCodeValide, installerProfils, verifierCodeParent, installerRevisions, lireDonnees, modifier, useDonnees, type MatiereRevision, type Profil } from "@/lib/stockage";
 import { recupererRevisions } from "@/lib/synchro";
 
 export default function Entree() {
@@ -211,28 +211,70 @@ function CodeEnfant({ profil, index, onAnnuler }: { profil: Profil; index: numbe
   const router = useRouter();
   const [code, setCode] = useState("");
   const [erreur, setErreur] = useState(false);
+  // Parent : ouvre le profil avec le code parent (ex. l'enfant a changé son code et l'a oublié).
+  const [parent, setParent] = useState<"code" | "ok" | null>(null);
+  const [nouveau, setNouveau] = useState("");
+  const [message, setMessage] = useState<string | null>(null);
+  const entrer = () => { modifier((x) => ({ ...x, profilActif: profil.id })); router.push("/accueil/"); };
+
+  if (parent === "ok") {
+    return (
+      <div className="flex flex-col items-center gap-4 text-center">
+        <Avatar emoji={profil.avatar} index={index} taille="lg" />
+        <h2 className="text-3xl font-bold">Profil de {profil.prenom}</h2>
+        <p className="text-texte-doux">Code parent accepté ✓</p>
+        <button type="button" className={`${boutonPrincipal} w-full`} onClick={entrer}>👀 Ouvrir son profil</button>
+        <form
+          className="flex w-full flex-col gap-2 rounded-3xl bg-fond p-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!formatCodeValide(nouveau)) return setMessage("Le code doit contenir de 4 à 8 chiffres.");
+            await changerCodeJoueur(profil.id, nouveau);
+            setNouveau("");
+            setMessage(`Nouveau code enregistré pour ${profil.prenom} ✓`);
+          }}
+        >
+          <label htmlFor="nouveau-code-enfant" className="font-semibold">🔑 Lui donner un nouveau code (sur cet appareil)</label>
+          <input id="nouveau-code-enfant" type="password" inputMode="numeric" autoComplete="off" placeholder="4 à 8 chiffres" className={`${champ} text-center text-2xl tracking-[0.3em]`} value={nouveau} onChange={(e) => setNouveau(e.target.value.trim())} />
+          <button type="submit" className={boutonSecondaire}>Enregistrer le nouveau code</button>
+          {message && <p role="status" className="font-semibold">{message}</p>}
+        </form>
+        <button type="button" onClick={onAnnuler} className="text-sm font-semibold text-texte-doux underline">Retour</button>
+      </div>
+    );
+  }
+
   return (
     <form
       className="flex flex-col items-center gap-4 text-center"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (parent === "code") {
+          if (await verifierCodeParent(code)) { setParent("ok"); setCode(""); setErreur(false); }
+          else { setErreur(true); setCode(""); }
+          return;
+        }
         // Un profil créé sans code (ancienne version) s'ouvre directement.
         if (profil.code && !(await codeValide(profil.code, code))) {
           setErreur(true);
           setCode("");
           return;
         }
-        modifier((x) => ({ ...x, profilActif: profil.id }));
-        router.push("/accueil/");
+        entrer();
       }}
     >
       <Avatar emoji={profil.avatar} index={index} taille="lg" />
-      <h2 className="text-3xl font-bold">Salut {profil.prenom} !</h2>
-      <label htmlFor="code-secret" className="font-semibold">Tape ton code secret 🔑</label>
-      <input id="code-secret" autoFocus type="password" inputMode="numeric" autoComplete="off" className={`${champ} text-center text-2xl tracking-[0.5em]`} value={code} onChange={(e) => setCode(e.target.value.trim())} />
-      {erreur && <p role="alert" className="w-full rounded-2xl bg-accent-doux px-4 py-3 font-semibold text-accent">Oups, ce n&apos;est pas le bon code. Réessaie !</p>}
-      <button type="submit" className={`${boutonPrincipal} w-full`}>Entrer 🚀</button>
-      <button type="button" onClick={onAnnuler} className="text-sm font-semibold text-texte-doux underline">Ce n&apos;est pas moi</button>
+      <h2 className="text-3xl font-bold">{parent ? `Profil de ${profil.prenom}` : `Salut ${profil.prenom} !`}</h2>
+      <label htmlFor="code-secret" className="font-semibold">{parent ? "🔒 Code parent" : "Tape ton code secret 🔑"}</label>
+      <input id="code-secret" key={parent ?? "enfant"} autoFocus type="password" inputMode="numeric" autoComplete="off" className={`${champ} text-center text-2xl tracking-[0.5em]`} value={code} onChange={(e) => setCode(e.target.value.trim())} />
+      {erreur && <p role="alert" className="w-full rounded-2xl bg-accent-doux px-4 py-3 font-semibold text-accent">{parent ? "Ce n'est pas le code parent." : "Oups, ce n'est pas le bon code. Réessaie !"}</p>}
+      <button type="submit" className={`${boutonPrincipal} w-full`}>{parent ? "Ouvrir 🔓" : "Entrer 🚀"}</button>
+      <div className="flex flex-wrap justify-center gap-4">
+        <button type="button" onClick={onAnnuler} className="text-sm font-semibold text-texte-doux underline">Ce n&apos;est pas moi</button>
+        <button type="button" onClick={() => { setParent(parent ? null : "code"); setErreur(false); setCode(""); }} className="text-sm font-semibold text-texte-doux underline">
+          {parent ? "Je suis l'enfant" : "🔒 Je suis un parent"}
+        </button>
+      </div>
     </form>
   );
 }

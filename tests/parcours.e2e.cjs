@@ -286,7 +286,14 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok((await pe.textContent("main")).includes("Démo Élève 2"), "Lien d'installation : profil installé sur un appareil neuf, sans code parent");
   await pe.goto(URL + "/"); await pe.waitForSelector("text=Qui joue ?");
   ok(await pe.locator("text=Démo Élève 2").count() === 1, "Appareil de l'enfant : « Qui joue ? » affiche son profil");
-  await pe.click("text=Démo Élève 2"); await pe.fill("#code-secret", "9753"); await pe.click("text=Entrer"); await pe.waitForSelector("text=Mes matières");
+  // Code de l'enfant oublié : un parent ouvre son profil avec le code parent et lui donne un nouveau code
+  await pe.click("text=Démo Élève 2"); await pe.click("text=Je suis un parent");
+  await pe.fill("#code-secret", "9753"); await pe.click("text=Ouvrir 🔓");
+  ok(await pe.isVisible("text=Ce n'est pas le code parent"), "Accès parent : le code de l'enfant n'ouvre pas l'accès parent");
+  await pe.fill("#code-secret", "2468"); await pe.click("text=Ouvrir 🔓"); await pe.waitForSelector("text=Code parent accepté");
+  await pe.fill("#nouveau-code-enfant", "9753"); await pe.click("text=Enregistrer le nouveau code"); await pe.waitForSelector("text=Nouveau code enregistré");
+  await pe.click("text=Ouvrir son profil"); await pe.waitForSelector("text=Mes matières");
+  ok((await pe.textContent("main")).includes("Démo Élève 2"), "Accès parent : le parent ouvre le profil de l'enfant avec le code parent et lui redonne un code");
   await pe.goto(URL + "/lecon/?m=maths&u=operations&n=2"); await pe.waitForSelector("text=1/8");
   await faireLecon(pe, 8);
   await pe.waitForSelector("text=Tes réponses sont arrivées chez tes parents");
@@ -457,6 +464,10 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   const lienRetour = await p2.evaluate(() => navigator.clipboard.readText());
   await p.goto(lienRetour); await p.waitForSelector("text=Nouveau message reçu");
   ok(true, "Commentaires envoyés par lien : reçus sur l'appareil de l'enfant");
+  // Espace parents → Joueurs : ouvrir directement le profil d'un enfant (sans son code)
+  await p2.click("text=🎒 Joueurs"); await p2.locator("li", { hasText: "Démo Élève 2" }).locator("text=Ouvrir son profil").click();
+  await p2.waitForSelector("text=Mes matières");
+  ok((await p2.textContent("main")).includes("Salut Démo Élève 2"), "Espace parents → Joueurs : le parent ouvre le profil d'un enfant sans son code");
 
   await b.close();
   console.log(out.filter((l) => l.startsWith("[OK]")).length + "/" + out.length + " réussis");
