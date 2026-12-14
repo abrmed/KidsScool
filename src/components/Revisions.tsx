@@ -343,7 +343,7 @@ function EditeurExamen({ examen, aVerifier, onAnnuler, onEnregistrer }: { examen
         <input id="titre-examen" className={champ} value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="ex. Chapitre 3 — La Nouvelle-France" />
         <label htmlFor="notes-examen" className="font-semibold">Fiche de révision (facultatif)</label>
         <textarea id="notes-examen" className={`${champ} h-auto min-h-28 py-3 text-base`} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Les notions importantes du cahier, que l'enfant lira avant l'examen." />
-        <label htmlFor="par-seance" className="font-semibold">Questions de l&apos;examen final (étape 5)</label>
+        <label htmlFor="par-seance" className="font-semibold">Questions par séance (examen final, étape 5)</label>
         <input id="par-seance" type="number" min={5} max={200} inputMode="numeric" className={champ} value={parSeance} onChange={(e) => setParSeance(e.target.value)} placeholder={`Automatique : ${brouillons.length <= 30 ? brouillons.length : 25}`} />
         <p className="text-sm text-texte-doux">
           Banque de <strong>{brouillons.length} questions</strong>, répartie en 5 étapes de plus en plus difficiles ; chaque étape s&apos;ouvre quand la précédente est réussie à 80 %. À chaque essai, l&apos;enfant reçoit d&apos;abord les questions qu&apos;il n&apos;a jamais vues.
