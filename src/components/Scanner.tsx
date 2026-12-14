@@ -123,9 +123,9 @@ export function Scanner({ onExamen }: { onExamen: (examen: ExamenRevision) => vo
         <>
           <label htmlFor="texte-lu" className="font-semibold">Texte lu ({photos} photo{photos > 1 ? "s" : ""}) — corrige les erreurs si besoin</label>
           <textarea id="texte-lu" className={`${champ} h-auto min-h-48 py-3 text-base`} value={texte} onChange={(e) => setTexte(e.target.value)} />
-          <label htmlFor="titre-scan" className="font-semibold">Titre de l&apos;examen</label>
+          <label htmlFor="titre-scan" className="font-semibold">Titre (ex. le chapitre)</label>
           <input id="titre-scan" className={champ} value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="ex. Chapitre 3 — La Nouvelle-France" />
-          <button type="button" className={boutonPrincipal} onClick={creer}>✨ Créer l&apos;examen avec ce texte</button>
+          <button type="button" className={boutonPrincipal} onClick={creer}>✨ Créer le programme de révision</button>
           <p className="text-sm text-texte-doux">Ensuite : relis les questions, corrige-les si besoin, puis touche « 💾 Enregistrer l&apos;examen » (sinon les enfants ne le voient pas).</p>
         </>
       )}

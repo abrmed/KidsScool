@@ -1,13 +1,12 @@
 "use client";
-// Espace parents → Révisions : matières créées par les parents, examens (créés ici ou importés par lien), envoi aux enfants.
+// Espace parents → Révisions : matières créées par les parents, programmes de révision créés en scannant le cahier, envoi aux enfants.
 import { useState } from "react";
 import type { Critere, Question } from "@/contenu/types";
-import { decoderRevisions, encoderRevisions, lienRevisions } from "@/lib/fiche";
+import { encoderRevisions, lienRevisions } from "@/lib/fiche";
 import {
   avecPrenoms,
   enregistrerRevision,
   examensPrets,
-  installerRevisions,
   lireDonnees,
   nouvelId,
   supprimerRevision,
@@ -48,7 +47,6 @@ async function partager(lien: string, texte: string, setMessage: (m: string) => 
 export function Revisions({ d }: { d: Donnees }) {
   const [ouverte, setOuverte] = useState<string | null>(null);
   const [creation, setCreation] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const revisions = d.revisions ?? [];
   const m = revisions.find((x) => x.id === ouverte);
 
@@ -59,12 +57,10 @@ export function Revisions({ d }: { d: Donnees }) {
       <div className="rounded-3xl bg-surface p-5 ring-1 ring-bordure">
         <h2 className="text-xl font-semibold">📚 Matières de révision</h2>
         <p className="mt-1 text-texte-doux">
-          1) Crée une matière (ex. Univers social). 2) Dans la matière, scanne le cahier avec ton téléphone (ou crée l&apos;examen toi-même),
-          relis l&apos;examen proposé et touche « Enregistrer ». Les enfants choisis voient la matière dès qu&apos;elle contient un examen relu.
+          1) Crée une matière (ex. Univers social). 2) Dans la matière, scanne le cahier d&apos;exercices : un <strong>programme de révision en 5 étapes</strong>
+          est créé (vrai ou faux → choix → mot à écrire avec indice → sans indice → examen final). 3) Relis-le et touche « Enregistrer » : il part tout seul chez les enfants choisis.
         </p>
       </div>
-
-      {message && <p role="status" className="break-all rounded-2xl bg-primaire-doux px-4 py-3 font-semibold">{message}</p>}
 
       {revisions.length > 0 && (
         <ul className="grid gap-3 sm:grid-cols-2">
@@ -91,7 +87,7 @@ export function Revisions({ d }: { d: Donnees }) {
         <button type="button" className={boutonPrincipal} onClick={() => setCreation(true)}>➕ Nouvelle matière de révision</button>
       )}
 
-      <ImporterLien onImporte={(noms) => setMessage(`Importé ✓ ${noms}. Ouvre la matière pour vérifier l'examen et choisir les enfants.`)} />
+
     </section>
   );
 }
@@ -146,43 +142,6 @@ function NouvelleMatiere({ d, onFini }: { d: Donnees; onFini: (id?: string) => v
         <button type="submit" className={`${boutonPrincipal} flex-1`}>Créer la matière</button>
         <button type="button" className={boutonSecondaire} onClick={() => onFini()}>Annuler</button>
       </div>
-    </form>
-  );
-}
-
-/** Examen préparé par Claude (lien « …#revision=… ») à coller ici. */
-function ImporterLien({ onImporte }: { onImporte: (noms: string) => void }) {
-  return (
-    <details className="rounded-3xl bg-surface p-5 ring-1 ring-bordure">
-      <summary className="cursor-pointer font-titre text-lg font-semibold">🔗 J&apos;ai un lien d&apos;examen préparé par Claude</summary>
-      <div className="mt-3"><Importer onImporte={onImporte} /></div>
-    </details>
-  );
-}
-
-function Importer({ onImporte }: { onImporte: (noms: string) => void }) {
-  const [texte, setTexte] = useState("");
-  const [erreur, setErreur] = useState<string | null>(null);
-  return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const code = texte.match(/revision=([A-Za-z0-9_-]+)/)?.[1] ?? texte.trim();
-        const recues = await decoderRevisions(code);
-        if (!recues) return setErreur("Ce lien n'est pas une révision KidsSchool valide.");
-        installerRevisions(recues);
-        const apres = lireDonnees();
-        if (apres && synchroActive(apres)) for (const r of recues) { const m = apres.revisions?.find((x) => x.id === r.id); if (m) sauver(m); }
-        setErreur(null);
-        setTexte("");
-        onImporte(recues.map((m) => `${m.icone} ${m.nom} (${m.examens.length} examen${m.examens.length > 1 ? "s" : ""})`).join(", "));
-      }}
-    >
-      <p className="text-sm text-texte-doux">Colle ici le lien que Claude t&apos;a donné. Tu peux aussi simplement ouvrir ce lien : il s&apos;importe tout seul.</p>
-      <textarea className={`${champ} h-24 py-3 text-base`} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="https://…/#revision=…" />
-      {erreur && <p role="alert" className="rounded-2xl bg-accent-doux px-4 py-3 font-semibold text-accent">{erreur}</p>}
-      <button type="submit" className={boutonSecondaire}>Importer</button>
     </form>
   );
 }
@@ -247,7 +206,7 @@ function Matiere({ m, d, onFermer }: { m: MatiereRevision; d: Donnees; onFermer:
           </>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
-            <button type="button" className={boutonPrincipal} onClick={() => setScan(true)}>📷 Scanner le cahier</button>
+            <button type="button" className={boutonPrincipal} onClick={() => setScan(true)}>📷 Scanner le cahier d&apos;exercices</button>
             <button type="button" className={boutonSecondaire} onClick={() => setEdition("nouveau")}>📝 Créer un examen moi-même</button>
           </div>
         )}
@@ -384,10 +343,10 @@ function EditeurExamen({ examen, aVerifier, onAnnuler, onEnregistrer }: { examen
         <input id="titre-examen" className={champ} value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="ex. Chapitre 3 — La Nouvelle-France" />
         <label htmlFor="notes-examen" className="font-semibold">Fiche de révision (facultatif)</label>
         <textarea id="notes-examen" className={`${champ} h-auto min-h-28 py-3 text-base`} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Les notions importantes du cahier, que l'enfant lira avant l'examen." />
-        <label htmlFor="par-seance" className="font-semibold">Questions par séance</label>
+        <label htmlFor="par-seance" className="font-semibold">Questions de l&apos;examen final (étape 5)</label>
         <input id="par-seance" type="number" min={5} max={200} inputMode="numeric" className={champ} value={parSeance} onChange={(e) => setParSeance(e.target.value)} placeholder={`Automatique : ${brouillons.length <= 30 ? brouillons.length : 25}`} />
         <p className="text-sm text-texte-doux">
-          Banque de <strong>{brouillons.length} questions</strong>. À chaque séance, l&apos;enfant en reçoit une partie au hasard : d&apos;abord celles qu&apos;il n&apos;a jamais vues, puis il revient sur les autres.
+          Banque de <strong>{brouillons.length} questions</strong>, répartie en 5 étapes de plus en plus difficiles ; chaque étape s&apos;ouvre quand la précédente est réussie à 80 %. À chaque essai, l&apos;enfant reçoit d&apos;abord les questions qu&apos;il n&apos;a jamais vues.
         </p>
       </div>
 

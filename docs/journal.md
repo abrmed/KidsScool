@@ -259,6 +259,11 @@
 - Le scan crée maintenant toutes les questions possibles (ex. 8 phrases → 80 questions) ; chaque séance en tire 25 (réglable), celles jamais vues d'abord, une par phrase. Liste compacte pour la relecture du parent.
 - Testé : navigateur 82/82.
 
+### Étape AC : programme de révision progressif — ✅ publié 2026-12-14, ⏳ à confirmer par le parent
+- Demande : retirer « examen préparé par Claude » et l'onglet Importer ; seulement : ajouter une matière, scanner le cahier d'exercices, obtenir un programme de révision dont la difficulté monte.
+- Chaque scan crée 5 étapes : Découverte (vrai/faux), Choix, Avec indice (1re lettre + nombre de lettres), Sans indice, Examen final. Étape suivante ouverte à 80 %. Barre de progression, « À toi ! », cadenas.
+- Testé : navigateur 83/83 (étapes 1 et 2 réussies → étape 3 ouverte avec indice, étape 4 encore fermée).
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.

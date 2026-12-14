@@ -34,7 +34,8 @@ function Lecon() {
   const enRevision = params.has("perso");
   const persoId = params.get("perso"), examenId = params.get("e");
   // Mémorisé : l'ordre des questions ne doit pas changer pendant la leçon.
-  const revision = useMemo(() => (enRevision ? uniteDeRevision(d, persoId, examenId) : null), [enRevision, d, persoId, examenId]);
+  const etapeRevision = Number(params.get("etape")) || undefined;
+  const revision = useMemo(() => (enRevision ? uniteDeRevision(d, persoId, examenId, etapeRevision) : null), [enRevision, d, persoId, examenId, etapeRevision]);
   const trouve = enRevision ? revision : trouverUnite(params.get("m"), params.get("u"));
   const profilId = d?.profilActif ?? "";
   // Parcours sans fin (…&p=étape) : difficulté et texte fixés par l'étape.

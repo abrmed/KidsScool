@@ -75,7 +75,7 @@ function Verrou({ onOuvrir }: { onOuvrir: () => void }) {
 }
 
 function Contenu({ d, onFermer }: { d: Donnees; onFermer: () => void }) {
-  const [onglet, setOnglet] = useState<"resultats" | "revisions" | "imprimer" | "importer" | "joueurs" | "reglages">("resultats");
+  const [onglet, setOnglet] = useState<"resultats" | "revisions" | "imprimer" | "joueurs" | "reglages">("resultats");
   const [ficheRecue, setFicheRecue] = useState<Resultat | null>(null);
 
   // Fiche reçue par lien (…/parents/#fiche=…)
@@ -93,7 +93,6 @@ function Contenu({ d, onFermer }: { d: Donnees; onFermer: () => void }) {
     ["resultats", "📊 Résultats"],
     ["revisions", "📚 Révisions"],
     ["imprimer", "🖨️ Imprimer"],
-    ["importer", "📥 Importer"],
     ["joueurs", "🎒 Joueurs"],
     ["reglages", "⚙️ Réglages"],
   ] as const;
@@ -143,7 +142,6 @@ function Contenu({ d, onFermer }: { d: Donnees; onFermer: () => void }) {
       {onglet === "resultats" && <><Synchro d={d} /><Resultats d={d} /></>}
       {onglet === "revisions" && <Revisions d={d} />}
       {onglet === "imprimer" && <Impression />}
-      {onglet === "importer" && <Importer onFiche={setFicheRecue} />}
       {onglet === "joueurs" && <Joueurs d={d} />}
       {onglet === "reglages" && <Reglages />}
     </Page>
@@ -361,32 +359,6 @@ function DetailResultat({ r, ouvertParDefaut = false }: { r: Resultat; ouvertPar
         </section>
       )}
     </details>
-  );
-}
-
-function Importer({ onFiche }: { onFiche: (r: Resultat) => void }) {
-  const [texte, setTexte] = useState("");
-  const [erreur, setErreur] = useState<string | null>(null);
-  return (
-    <form
-      className="flex flex-col gap-3 rounded-3xl bg-surface p-5 ring-1 ring-bordure"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const code = texte.match(/fiche=([A-Za-z0-9_-]+)/)?.[1] ?? texte.trim();
-        const r = await decoderFiche(code);
-        if (!r) return setErreur("Ce lien ou ce code n'est pas une fiche KidsSchool valide.");
-        setErreur(null);
-        setTexte("");
-        onFiche(r);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }}
-    >
-      <h2 className="text-xl font-semibold">📥 Importer une fiche de résultats</h2>
-      <p className="text-texte-doux">Colle ici le lien que l&apos;enfant t&apos;a envoyé (par courriel ou message). Tu peux aussi simplement ouvrir ce lien : il arrive directement ici.</p>
-      <textarea className={`${champ} h-28 py-3 text-base`} value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="https://…/parents/#fiche=…" />
-      {erreur && <p role="alert" className="rounded-2xl bg-accent-doux px-4 py-3 font-semibold text-accent">{erreur}</p>}
-      <button type="submit" className={boutonPrincipal}>Voir la correction</button>
-    </form>
   );
 }
 

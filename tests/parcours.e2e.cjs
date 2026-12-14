@@ -370,11 +370,9 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   ok(await attendre(() => p.isVisible("text=Envoyé tout seul aux appareils des enfants")), "Révisions : l'examen enregistré part tout seul vers les appareils des enfants");
   await p.click("text=Envoyer aussi par lien"); await p.waitForSelector("text=Lien copié");
   const lienRevision = await p.evaluate(() => navigator.clipboard.readText());
-  await p.click("text=Toutes les matières"); await p.click("text=J'ai un lien d'examen préparé par Claude");
-  await p.fill('textarea[placeholder^="https"]', require("child_process").execSync(`npx tsx scripts/creer-revision.ts tests/revision-demo.json ${URL}`, { cwd: __dirname + "/.." }).toString().trim().split("\n").pop());
-  await p.locator("button", { hasText: /^Importer$/ }).click();
-  await p.waitForSelector("text=Importé ✓", { timeout: 5000 }).catch(() => {});
-  ok(await p.isVisible("text=Importé ✓ 🔬 DÉMO Sciences (1 examen)"), "Révisions : examen préparé par Claude importé par lien");
+  ok(!(await p.isVisible("text=J'ai un lien d'examen")) && !(await p.isVisible("text=📥 Importer")), "Révisions : plus de section « lien préparé par Claude » ni d'onglet Importer");
+  await p.click("text=Toutes les matières"); await p.click("text=Nouvelle matière de révision");
+  await p.fill("#nom-matiere", "DÉMO Sciences"); await p.click('button:has-text("🔬")'); await p.click("text=Créer la matière");
   // Scanner une page de cahier (photo DÉMO) DEPUIS la matière : texte lu dans le navigateur, examen gardé de côté puis vérifié par le parent
   const photo = await b.newPage({ viewport: { width: 900, height: 700 } });
   await photo.setContent(`<body style="background:#fff;font:26px Georgia;padding:40px;line-height:1.5"><h2>DÉMO Chapitre 3 — Les volcans</h2>
@@ -382,13 +380,12 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
     Le Kilauea se trouve à Hawaï et il est très actif. Les cendres volcaniques peuvent voyager sur des centaines de kilomètres.
     Une éruption explosive projette des gaz et des roches. Les scientifiques qui étudient les volcans sont des volcanologues.</p></body>`);
   await photo.screenshot({ path: S + "/cahier-demo.png" }); await photo.close();
-  await p.locator("li", { hasText: "DÉMO Sciences" }).locator("text=Ouvrir").click();
-  await p.click("text=📷 Scanner le cahier");
+  await p.click("text=📷 Scanner le cahier d'exercices");
   await p.setInputFiles('input[aria-label="Choisir des photos"]', S + "/cahier-demo.png");
   await p.waitForSelector("#texte-lu", { timeout: 120000 });
   const lu = await p.inputValue("#texte-lu");
   ok(/volcan/i.test(lu) && /magma/i.test(lu), "Scanner : le texte de la photo est lu dans le navigateur");
-  await p.fill("#titre-scan", "DÉMO Les volcans"); await p.click("text=Créer l'examen avec ce texte");
+  await p.fill("#titre-scan", "DÉMO Les volcans"); await p.click("text=Créer le programme de révision");
   await p.waitForSelector("text=Vérifie l'examen proposé");
   const nbQ = Number((await p.textContent("main")).match(/Banque de (\d+) questions/)?.[1] ?? 0);
   ok(nbQ >= 30, `Scanner : grande banque de questions proposée à vérifier (${nbQ} questions)`);
@@ -409,9 +406,31 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   const accueilK = await pk.textContent("main");
   ok(accueilK.includes("DÉMO Sciences") && !accueilK.includes("DÉMO Univers social"), "Révisions : la matière arrive toute seule sur l'appareil de l'enfant assigné (sans lien)");
   await pk.click("text=DÉMO Sciences"); await pk.waitForSelector("text=DÉMO Les volcans");
-  ok(await pk.locator("text=Commencer l'examen").count() === 2, "Révisions : l'enfant voit les 2 examens relus");
-  ok(await pk.isVisible("text=25 questions par séance"), "Révisions : 25 questions par séance, piochées dans la banque");
+  ok(await pk.isVisible("text=Programme de révision · 0/5 étapes réussies") && await pk.locator("a", { hasText: "Étape 1 : Découverte" }).count() === 1 && await pk.locator("a", { hasText: "Étape 2" }).count() === 0,
+    "Programme de révision : 5 étapes, seule l'étape 1 est ouverte");
   await capture(pk, S, "s7i-revision-enfant");
+  // L'enfant réussit l'étape 1 puis l'étape 2 (réponses prises dans la banque de l'appareil) : les étapes suivantes s'ouvrent
+  const banque = await pk.evaluate(() => JSON.parse(localStorage.getItem("kidsschool.v1")).revisions.flatMap((m) => m.examens).find((e) => e.titre === "DÉMO Les volcans").questions);
+  const repondreJuste = async (page, consigne) => {
+    const texte = await page.textContent("main");
+    const q = banque.filter((x) => x.consigne === consigne && texte.includes(x.enonce)).sort((a, b) => b.enonce.length - a.enonce.length)[0];
+    await page.locator('[role="radio"]', { hasText: new RegExp(`^\\s*${q.bonne}\\s*$`) }).first().click();
+    await valider(page);
+  };
+  for (const [n, consigne] of [[1, "Vrai ou faux ?"], [2, "Choisis la bonne réponse"]]) {
+    await pk.locator("a", { hasText: `Étape ${n} :` }).click(); await pk.waitForURL(/lecon/); await pk.waitForSelector("text=Valider");
+    const total = Number((await pk.textContent("main")).match(/1\/(\d+)/)[1]);
+    for (let i = 0; i < total; i++) await repondreJuste(pk, consigne);
+    await pk.waitForSelector("text=Ton score");
+    await pk.goto(URL + "/revision/?m=" + (await pk.evaluate(() => JSON.parse(localStorage.getItem("kidsschool.v1")).revisions.find((m) => m.nom === "DÉMO Sciences").id)));
+    await pk.waitForSelector("text=DÉMO Les volcans");
+  }
+  ok(await pk.isVisible("text=2/5 étapes réussies") && await pk.locator("a", { hasText: "Étape 3 : Avec indice" }).count() === 1 && await pk.locator("a", { hasText: "Étape 4" }).count() === 0,
+    "Programme de révision : étapes 1 et 2 réussies → l'étape 3 s'ouvre (pas encore la 4)");
+  await pk.locator("a", { hasText: "Étape 3 :" }).click(); await pk.waitForSelector("text=/indice : il commence par/");
+  ok(true, "Programme de révision : l'étape 3 donne un indice (première lettre et nombre de lettres)");
+  await capture(pk, S, "s7j-etape-indice");
+
   await ctxK.close();
   await p.click("text=Toutes les matières");
 
