@@ -2,12 +2,38 @@
 // « Scanner le cahier » : photo prise avec le téléphone → texte lu DANS le téléphone (Tesseract, aucun envoi) → examen proposé.
 import { useRef, useState } from "react";
 import { genererQuestions, nettoyerTexte } from "@/lib/examenAuto";
-import { nouvelId, type ExamenRevision, type MatiereRevision } from "@/lib/stockage";
+import { nouvelId, type ExamenRevision } from "@/lib/stockage";
 import { boutonPrincipal, boutonSecondaire, champ } from "./ui";
 
 type Langue = "fra" | "eng";
+type Lecteur = { lire: (image: Blob) => Promise<string>; fermer: () => Promise<unknown> };
 
-async function lirePhoto(fichier: File, langue: Langue, progres: (p: number) => void): Promise<string> {
+/** Les photos de téléphone sont énormes (12 Mpx et plus) : on les réduit avant la lecture,
+ *  sinon la lecture est très lente et le navigateur du téléphone peut fermer la page faute de mémoire. */
+async function reduire(fichier: File, cote = 2200): Promise<Blob> {
+  try {
+    const image = await createImageBitmap(fichier);
+    const r = Math.min(1, cote / Math.max(image.width, image.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(image.width * r);
+    canvas.height = Math.round(image.height * r);
+    canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+    image.close();
+    return await new Promise<Blob>((ok, non) => canvas.toBlob((b) => (b ? ok(b) : non(new Error("image"))), "image/jpeg", 0.92));
+  } catch {
+    return fichier; // format que le navigateur ne sait pas réduire : on essaie tel quel
+  }
+}
+
+const ETAPES: Record<string, string> = {
+  "loading tesseract core": "Préparation du lecteur",
+  "initializing tesseract": "Préparation du lecteur",
+  "loading language traineddata": "Chargement du français/anglais",
+  "initializing api": "Préparation du lecteur",
+  "recognizing text": "Lecture",
+};
+
+async function creerLecteur(langue: Langue, etat: (etape: string, p: number) => void): Promise<Lecteur> {
   const { createWorker } = await import("tesseract.js");
   const base = `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/ocr`;
   const worker = await createWorker(langue, 1, {
@@ -16,18 +42,12 @@ async function lirePhoto(fichier: File, langue: Langue, progres: (p: number) => 
     langPath: base,
     gzip: true,
     workerBlobURL: false,
-    logger: (m: { status: string; progress: number }) => { if (m.status === "recognizing text") progres(m.progress); },
+    logger: (m: { status: string; progress: number }) => { if (ETAPES[m.status]) etat(ETAPES[m.status], m.progress); },
   });
-  try {
-    const { data } = await worker.recognize(fichier);
-    return data.text;
-  } finally {
-    await worker.terminate();
-  }
+  return { lire: async (image) => (await worker.recognize(image)).data.text, fermer: () => worker.terminate() };
 }
 
-export function Scanner({ matieres, onBrouillon }: { matieres: MatiereRevision[]; onBrouillon: (matiereId: string, examen: ExamenRevision) => void }) {
-  const [matiereId, setMatiereId] = useState(matieres[0]?.id ?? "");
+export function Scanner({ onExamen }: { onExamen: (examen: ExamenRevision) => void }) {
   const [langue, setLangue] = useState<Langue>("fra");
   const [texte, setTexte] = useState("");
   const [photos, setPhotos] = useState(0);
@@ -37,32 +57,41 @@ export function Scanner({ matieres, onBrouillon }: { matieres: MatiereRevision[]
   const camera = useRef<HTMLInputElement>(null);
   const galerie = useRef<HTMLInputElement>(null);
 
-  if (!matieres.length) {
-    return <p className="rounded-2xl bg-fond p-4 font-semibold">Crée d&apos;abord une matière (bouton « ➕ Nouvelle matière de révision »), puis reviens scanner le cahier.</p>;
-  }
-
   async function ajouterPhotos(fichiers: FileList | null) {
     if (!fichiers?.length) return;
+    const liste = Array.from(fichiers);
     setErreur(null);
+    setEtat("📖 Préparation du lecteur… (la 1re fois, quelques secondes)");
     let lu = texte;
-    for (const [i, f] of Array.from(fichiers).entries()) {
-      try {
-        setEtat(`📖 Lecture de la photo ${photos + i + 1}… 0 %`);
-        const t = await lirePhoto(f, langue, (p) => setEtat(`📖 Lecture de la photo ${photos + i + 1}… ${Math.round(p * 100)} %`));
-        lu = `${lu}${lu ? "\n\n" : ""}${t.trim()}`;
-        setTexte(lu);
-      } catch {
-        setErreur("La photo n'a pas pu être lue. Réessaie avec une photo plus nette, bien éclairée, la page à plat.");
+    let numero = 0;
+    let lues = 0;
+    let lecteur: Lecteur | null = null;
+    try {
+      lecteur = await creerLecteur(langue, (etape, p) => setEtat(`📖 ${etape}${etape === "Lecture" ? ` de la photo ${photos + numero}` : ""}… ${Math.round(p * 100)} %`));
+      for (const f of liste) {
+        numero++;
+        setEtat(`📖 Lecture de la photo ${photos + numero}… 0 %`);
+        try {
+          const t = (await lecteur.lire(await reduire(f))).trim();
+          if (t) { lu = `${lu}${lu ? "\n\n" : ""}${t}`; setTexte(lu); lues++; }
+          else setErreur(`Aucun texte trouvé sur la photo ${photos + numero}. Reprends-la plus près, bien éclairée, la page à plat.`);
+        } catch {
+          setErreur(`La photo ${photos + numero} n'a pas pu être lue. Réessaie avec une photo plus nette, bien éclairée, la page à plat.`);
+        }
       }
+    } catch {
+      setErreur("Le lecteur de photos n'a pas pu démarrer. Vérifie ta connexion Internet, puis réessaie.");
+    } finally {
+      await lecteur?.fermer().catch(() => {});
+      setPhotos((n) => n + lues);
+      setEtat(null);
     }
-    setPhotos((n) => n + fichiers.length);
-    setEtat(null);
   }
 
   const creer = () => {
     const questions = genererQuestions(texte);
     if (questions.length < 3) return setErreur("Pas assez de phrases lisibles pour créer un examen (il en faut au moins 3). Ajoute une photo ou corrige le texte.");
-    onBrouillon(matiereId, {
+    onExamen({
       id: nouvelId(),
       titre: titre.trim() || `Révision du ${new Date().toLocaleDateString("fr-CA", { day: "numeric", month: "long" })}`,
       notes: nettoyerTexte(texte).slice(0, 4000),
@@ -73,10 +102,6 @@ export function Scanner({ matieres, onBrouillon }: { matieres: MatiereRevision[]
 
   return (
     <div className="flex flex-col gap-3">
-      <label htmlFor="scan-matiere" className="font-semibold">Pour quelle matière ?</label>
-      <select id="scan-matiere" className={champ} value={matiereId} onChange={(e) => setMatiereId(e.target.value)}>
-        {matieres.map((m) => <option key={m.id} value={m.id}>{m.icone} {m.nom}</option>)}
-      </select>
       <div className="flex gap-2" role="group" aria-label="Langue du cahier">
         {([["fra", "🇫🇷 Cahier en français"], ["eng", "🇬🇧 Cahier en anglais"]] as const).map(([v, l]) => (
           <button key={v} type="button" aria-pressed={langue === v} onClick={() => setLangue(v)} className={`flex-1 rounded-xl py-2 text-sm font-bold ring-2 ${langue === v ? "bg-primaire-doux ring-primaire" : "ring-bordure"}`}>{l}</button>
@@ -101,7 +126,7 @@ export function Scanner({ matieres, onBrouillon }: { matieres: MatiereRevision[]
           <label htmlFor="titre-scan" className="font-semibold">Titre de l&apos;examen</label>
           <input id="titre-scan" className={champ} value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="ex. Chapitre 3 — La Nouvelle-France" />
           <button type="button" className={boutonPrincipal} onClick={creer}>✨ Créer l&apos;examen avec ce texte</button>
-          <p className="text-sm text-texte-doux">Tu pourras relire et corriger chaque question avant de l&apos;enregistrer.</p>
+          <p className="text-sm text-texte-doux">Ensuite : relis les questions, corrige-les si besoin, puis touche « 💾 Enregistrer l&apos;examen » (sinon les enfants ne le voient pas).</p>
         </>
       )}
     </div>

@@ -92,6 +92,8 @@ export type Donnees = {
   famille?: string;
   /** Espace parents : date (ms) du dernier résultat reçu de la boîte en ligne. */
   synchroLe?: number;
+  /** Date (ms) de la dernière révision reçue de la boîte en ligne (appareils des enfants et des parents). */
+  revisionsLe?: number;
   /** Parcours sans fin : étapes commencées, par enfant puis par matière. */
   parcours?: Record<string, Record<string, EtapeFaite[]>>;
 };
@@ -104,6 +106,8 @@ export type ExamenRevision = {
   notes?: string;
   questions: Question[];
   creeLe: number;
+  /** Examen créé par le scanner, pas encore relu par le parent : les enfants ne le voient pas. */
+  aVerifier?: boolean;
 };
 
 /** Matière de révision créée par un parent ; visible seulement des enfants choisis. */
@@ -113,8 +117,12 @@ export type MatiereRevision = {
   icone: string;
   /** Enfants qui la voient (identifiants de profils). */
   profils: string[];
+  /** Prénoms de ces enfants, ajoutés à l'envoi : retrouvent l'enfant sur un appareil où son profil a été créé à part (autre identifiant). */
+  prenoms?: string[];
   examens: ExamenRevision[];
   creeLe: number;
+  /** Dernière modification (ms) : la version la plus récente gagne quand elle arrive par la boîte en ligne. */
+  majLe?: number;
 };
 
 const CLE = "kidsschool.v1";
@@ -363,16 +371,34 @@ export function installerProfils(parent: CodeProtege, profils: Profil[], remplac
 }
 
 // ── Matières de révision (créées par les parents) ────────────
-export function enregistrerRevision(m: MatiereRevision) {
+/** Enregistre (ou remplace) une matière ; renvoie la version enregistrée (avec sa date de modification). */
+export function enregistrerRevision(m: MatiereRevision): MatiereRevision {
+  const maj = { ...m, majLe: Date.now() };
   modifier((d) => {
     const liste = d.revisions ?? [];
-    return { ...d, revisions: liste.some((x) => x.id === m.id) ? liste.map((x) => (x.id === m.id ? m : x)) : [...liste, m] };
+    return { ...d, revisions: liste.some((x) => x.id === maj.id) ? liste.map((x) => (x.id === maj.id ? maj : x)) : [...liste, maj] };
   });
+  return maj;
 }
 
 export function supprimerRevision(id: string) {
   modifier((d) => ({ ...d, revisions: (d.revisions ?? []).filter((x) => x.id !== id) }));
 }
+
+/** Enfants de CET appareil qui doivent voir la matière : même identifiant, ou même prénom
+ *  (profil créé séparément sur l'appareil). Ancien envoi sans prénoms et aucun identifiant connu : tous les enfants de l'appareil. */
+function profilsIci(d: Donnees, m: MatiereRevision, existants?: string[]) {
+  if (!m.profils.length) return existants?.length ? existants : d.profils.map((p) => p.id);
+  const nom = (t: string) => t.trim().toLocaleLowerCase("fr");
+  const prenoms = new Set((m.prenoms ?? []).map(nom));
+  const trouves = d.profils.filter((p) => m.profils.includes(p.id) || prenoms.has(nom(p.prenom))).map((p) => p.id);
+  if (trouves.length || m.prenoms) return [...new Set([...m.profils, ...trouves])];
+  return d.profils.map((p) => p.id);
+}
+
+/** Ajoute les prénoms des enfants choisis (pour l'envoi vers un autre appareil). */
+export const avecPrenoms = (d: Donnees, m: MatiereRevision): MatiereRevision =>
+  ({ ...m, prenoms: d.profils.filter((p) => m.profils.includes(p.id)).map((p) => p.prenom) });
 
 /** Installe des révisions reçues par lien (fusion par identifiant ; les examens s'ajoutent). */
 export function installerRevisions(recues: MatiereRevision[]) {
@@ -380,9 +406,7 @@ export function installerRevisions(recues: MatiereRevision[]) {
     const liste = [...(d.revisions ?? [])];
     for (const recue of recues) {
       const i = liste.findIndex((x) => x.id === recue.id);
-      // Révision préparée par Claude (aucun enfant assigné) : on garde l'assignation existante, sinon tous les enfants de l'appareil.
-      const profils = recue.profils.length ? recue.profils : i >= 0 ? liste[i].profils : d.profils.map((p) => p.id);
-      const m = { ...recue, profils };
+      const m = { ...recue, profils: profilsIci(d, recue, i >= 0 ? liste[i].profils : undefined) };
       if (i < 0) liste.push(m);
       else {
         const ids = new Set(m.examens.map((e) => e.id));
@@ -393,6 +417,32 @@ export function installerRevisions(recues: MatiereRevision[]) {
   });
 }
 
-/** Révisions visibles par un enfant (seulement celles que les parents lui ont assignées, avec au moins un examen). */
+/** Révisions reçues de la boîte en ligne : la version la plus récente de chaque matière remplace l'ancienne. */
+export type RevisionRecue = { matiere?: MatiereRevision; supprimee?: string; majLe: number };
+export function appliquerRevisionsRecues(recues: RevisionRecue[], jusquA: number) {
+  let changees = 0;
+  modifier((d) => {
+    let liste = [...(d.revisions ?? [])];
+    for (const r of [...recues].sort((a, b) => a.majLe - b.majLe)) {
+      const id = r.matiere?.id ?? r.supprimee;
+      const ici = liste.find((x) => x.id === id);
+      if (ici && (ici.majLe ?? 0) >= r.majLe) continue; // déjà la même version (ou plus récente) sur cet appareil
+      if (r.supprimee) { if (ici) { liste = liste.filter((x) => x.id !== id); changees++; } continue; }
+      const m = { ...r.matiere!, majLe: r.majLe };
+      // Les examens encore « à vérifier » restent seulement sur l'appareil du parent qui les a créés.
+      const brouillons = ici?.examens.filter((e) => e.aVerifier && !m.examens.some((x) => x.id === e.id)) ?? [];
+      const nouvelle = { ...m, profils: profilsIci(d, m, ici?.profils), examens: [...m.examens, ...brouillons] };
+      liste = ici ? liste.map((x) => (x.id === id ? nouvelle : x)) : [...liste, nouvelle];
+      changees++;
+    }
+    return { ...d, revisions: liste, revisionsLe: Math.max(d.revisionsLe ?? 0, jusquA) };
+  });
+  return changees;
+}
+
+/** Examens que les enfants peuvent faire (ceux relus par le parent). */
+export const examensPrets = (m: MatiereRevision) => m.examens.filter((e) => !e.aVerifier);
+
+/** Révisions visibles par un enfant (seulement celles que les parents lui ont assignées, avec au moins un examen relu). */
 export const revisionsDe = (d: Donnees, profilId: string) =>
-  (d.revisions ?? []).filter((m) => m.profils.includes(profilId) && m.examens.length > 0);
+  (d.revisions ?? []).filter((m) => m.profils.includes(profilId) && examensPrets(m).length > 0);

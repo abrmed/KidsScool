@@ -11,7 +11,7 @@ import { trouverTexte } from "@/contenu";
 import { NOMS_NIVEAUX } from "@/contenu/types";
 import { BlocTexte } from "@/components/BlocTexte";
 import { afficherScore } from "@/lib/correction";
-import { recupererResultats, synchroActive } from "@/lib/synchro";
+import { recupererResultats, recupererRevisions, synchroActive } from "@/lib/synchro";
 import { synchroConfiguree } from "@/lib/config";
 import { decoderFiche, encoderInstallation, encoderRetour, lienInstallation, lienRetour } from "@/lib/fiche";
 import {
@@ -160,6 +160,7 @@ function Synchro({ d }: { d: Donnees }) {
       setEtat((e) => (e && e !== "erreur" ? e : "encours"));
       try {
         const n = await recupererResultats(lireDonnees());
+        await recupererRevisions(lireDonnees()).catch(() => 0); // révisions créées par l'autre parent
         if (!fini) setEtat((e) => ({ quand: Date.now(), nouveaux: (e && typeof e === "object" ? e.nouveaux : 0) + n }));
       } catch {
         if (!fini) setEtat("erreur");

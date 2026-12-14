@@ -4,7 +4,7 @@
 // l'Espace parents (n'importe quel appareil de la famille) les récupère et les déchiffre.
 // La boîte ne voit qu'un identifiant de famille (empreinte du jeton) et des données illisibles.
 import { SUPABASE_CLE, SUPABASE_URL, synchroConfiguree } from "./config";
-import { marquerEnvoyees, modifier, type Donnees, type Resultat } from "./stockage";
+import { appliquerRevisionsRecues, avecPrenoms, examensPrets, marquerEnvoyees, modifier, type Donnees, type MatiereRevision, type Resultat, type RevisionRecue } from "./stockage";
 
 const enB64 = (o: Uint8Array) => { let s = ""; o.forEach((x) => (s += String.fromCharCode(x))); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const deB64 = (t: string) => { const b = t.replace(/-/g, "+").replace(/_/g, "/"); return Uint8Array.from(atob(b + "=".repeat((4 - (b.length % 4)) % 4)), (c) => c.charCodeAt(0)); };
@@ -26,7 +26,7 @@ function cles(jeton: string) {
   return clesCache.get(jeton)!;
 }
 
-async function chiffrer(jeton: string, r: Resultat) {
+async function chiffrer(jeton: string, r: object) {
   const { cle } = await cles(jeton);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const compresse = await flux(new TextEncoder().encode(JSON.stringify(r)), new CompressionStream("deflate-raw"));
@@ -36,16 +36,20 @@ async function chiffrer(jeton: string, r: Resultat) {
   return enB64(tout);
 }
 
-async function dechiffrer(jeton: string, contenu: string): Promise<Resultat | null> {
+async function ouvrir(jeton: string, contenu: string): Promise<unknown> {
   try {
     const { cle } = await cles(jeton);
     const tout = deB64(contenu);
     const clair = await crypto.subtle.decrypt({ name: "AES-GCM", iv: tout.slice(0, 12) }, cle, tout.slice(12));
-    const r = JSON.parse(new TextDecoder().decode(await flux(new Uint8Array(clair), new DecompressionStream("deflate-raw")))) as Resultat;
-    return r?.id && Array.isArray(r.reponses) ? r : null;
+    return JSON.parse(new TextDecoder().decode(await flux(new Uint8Array(clair), new DecompressionStream("deflate-raw"))));
   } catch {
     return null;
   }
+}
+
+async function dechiffrer(jeton: string, contenu: string): Promise<Resultat | null> {
+  const r = (await ouvrir(jeton, contenu)) as Resultat | null;
+  return r?.id && Array.isArray(r.reponses) ? r : null;
 }
 
 async function rpc<T>(fonction: string, corps: object): Promise<T> {
@@ -100,4 +104,55 @@ export async function recupererResultats(d: Donnees): Promise<number> {
     return { ...x, resultats, synchroLe: Math.max(x.synchroLe ?? 0, dernier) };
   });
   return ajoutes;
+}
+
+// ── Révisions : du parent vers les appareils des enfants (et de l'autre parent) ──
+// Même boîte, même chiffrement. Chaque envoi est une nouvelle ligne (« rev-… ») ; la plus récente de chaque matière gagne.
+type PaquetBoite = { t: "revision"; m?: MatiereRevision; suppr?: string; majLe: number };
+
+/** Dépose la matière (seulement ses examens relus) pour les appareils de la famille. Renvoie false sans Internet. */
+export async function envoyerRevision(d: Donnees, m: MatiereRevision): Promise<boolean> {
+  if (!synchroActive(d)) return false;
+  const jeton = d.famille!;
+  const { famille } = await cles(jeton);
+  const majLe = m.majLe ?? Date.now();
+  const paquet: PaquetBoite = { t: "revision", m: { ...avecPrenoms(d, m), examens: examensPrets(m) }, majLe };
+  try {
+    await rpc("deposer", { p_famille: famille, p_id: `rev-${m.id}-${majLe}`.slice(0, 64), p_contenu: await chiffrer(jeton, paquet) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Matière supprimée par un parent : elle disparaît aussi des appareils des enfants. */
+export async function envoyerSuppression(d: Donnees, id: string): Promise<boolean> {
+  if (!synchroActive(d)) return false;
+  const jeton = d.famille!;
+  const { famille } = await cles(jeton);
+  const majLe = Date.now();
+  try {
+    await rpc("deposer", { p_famille: famille, p_id: `rev-${id}-${majLe}`.slice(0, 64), p_contenu: await chiffrer(jeton, { t: "revision", suppr: id, majLe } satisfies PaquetBoite) });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Récupère les révisions envoyées par les parents. Renvoie le nombre de matières ajoutées ou mises à jour. */
+export async function recupererRevisions(d: Donnees | null): Promise<number> {
+  if (!d || !synchroActive(d)) return 0;
+  const jeton = d.famille!;
+  const { famille } = await cles(jeton);
+  const depuis = new Date(d.revisionsLe ?? 0).toISOString();
+  const lignes = await rpc<{ id: string; contenu: string; recu_le: string }[]>("lire", { p_famille: famille, p_apres: depuis });
+  if (!lignes?.length) return 0;
+  const recues: RevisionRecue[] = [];
+  for (const l of lignes.filter((x) => x.id.startsWith("rev-"))) {
+    const p = (await ouvrir(jeton, l.contenu)) as PaquetBoite | null;
+    if (p?.t !== "revision" || typeof p.majLe !== "number") continue;
+    if (p.suppr) recues.push({ supprimee: p.suppr, majLe: p.majLe });
+    else if (p.m?.id && Array.isArray(p.m.examens) && Array.isArray(p.m.profils)) recues.push({ matiere: p.m, majLe: p.majLe });
+  }
+  return appliquerRevisionsRecues(recues, Math.max(...lignes.map((l) => Date.parse(l.recu_le))));
 }

@@ -4,19 +4,38 @@ import { useState } from "react";
 import type { Critere, Question } from "@/contenu/types";
 import { decoderRevisions, encoderRevisions, lienRevisions } from "@/lib/fiche";
 import {
+  avecPrenoms,
   enregistrerRevision,
+  examensPrets,
   installerRevisions,
+  lireDonnees,
   nouvelId,
   supprimerRevision,
   type Donnees,
   type ExamenRevision,
   type MatiereRevision,
 } from "@/lib/stockage";
+import { envoyerRevision, envoyerSuppression, synchroActive } from "@/lib/synchro";
 import { Scanner } from "./Scanner";
 import { Avatar, boutonPrincipal, boutonSecondaire, champ } from "./ui";
 
 const ICONES = ["📘", "🌍", "🔬", "🧪", "🗺️", "🏛️", "🎨", "🎵", "💻", "⚖️", "🌱", "🧠"];
 const petitBouton = "rounded-xl px-3 py-2 text-sm font-bold ring-1 ring-bordure hover:bg-primaire-doux";
+
+/** Enregistre la matière sur cet appareil puis l'envoie toute seule aux appareils de la famille (boîte en ligne).
+ *  Renvoie : true (envoyée), false (pas d'Internet), null (envoi automatique pas actif sur cet appareil). */
+async function sauver(m: MatiereRevision): Promise<boolean | null> {
+  const x = enregistrerRevision(m);
+  const d = lireDonnees();
+  if (!d || !synchroActive(d)) return null;
+  return envoyerRevision(d, x);
+}
+
+function supprimer(id: string) {
+  supprimerRevision(id);
+  const d = lireDonnees();
+  if (d && synchroActive(d)) envoyerSuppression(d, id).catch(() => {});
+}
 
 async function partager(lien: string, texte: string, setMessage: (m: string) => void) {
   try {
@@ -30,19 +49,18 @@ export function Revisions({ d }: { d: Donnees }) {
   const [ouverte, setOuverte] = useState<string | null>(null);
   const [creation, setCreation] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [brouillon, setBrouillon] = useState<ExamenRevision | null>(null);
   const revisions = d.revisions ?? [];
   const m = revisions.find((x) => x.id === ouverte);
 
-  if (m) return <Matiere key={m.id + (brouillon?.id ?? "")} m={m} d={d} brouillon={brouillon ?? undefined} onFermer={() => { setOuverte(null); setBrouillon(null); }} />;
+  if (m) return <Matiere key={m.id} m={m} d={d} onFermer={() => setOuverte(null)} />;
 
   return (
     <section className="flex flex-col gap-4">
       <div className="rounded-3xl bg-surface p-5 ring-1 ring-bordure">
         <h2 className="text-xl font-semibold">📚 Matières de révision</h2>
         <p className="mt-1 text-texte-doux">
-          Crée une matière (ex. Univers social), puis ajoute des examens : scanne le cahier avec ton téléphone, colle un lien préparé par Claude,
-          ou crée l&apos;examen toi-même. Les enfants voient la matière <strong>seulement</strong> quand tu la leur assignes.
+          1) Crée une matière (ex. Univers social). 2) Dans la matière, scanne le cahier avec ton téléphone (ou crée l&apos;examen toi-même),
+          relis l&apos;examen proposé et touche « Enregistrer ». Les enfants choisis voient la matière dès qu&apos;elle contient un examen relu.
         </p>
       </div>
 
@@ -54,11 +72,13 @@ export function Revisions({ d }: { d: Donnees }) {
             <li key={r.id} className="flex flex-col gap-2 rounded-3xl bg-surface p-4 ring-1 ring-bordure">
               <p className="font-titre text-xl font-semibold">{r.icone} {r.nom}</p>
               <p className="text-sm font-semibold text-texte-doux">
-                {r.examens.length} examen{r.examens.length > 1 ? "s" : ""} · pour : {r.profils.length ? d.profils.filter((p) => r.profils.includes(p.id)).map((p) => p.prenom).join(", ") : "personne (pas encore assignée)"}
+                {examensPrets(r).length} examen{examensPrets(r).length > 1 ? "s" : ""} · pour : {r.profils.length ? d.profils.filter((p) => r.profils.includes(p.id)).map((p) => p.prenom).join(", ") : "personne (pas encore assignée)"}
               </p>
+              {r.examens.some((e) => e.aVerifier) && <p className="rounded-xl bg-amber-100 px-3 py-1 text-sm font-bold text-amber-950 dark:bg-amber-950 dark:text-amber-50">⚠️ Examen à vérifier : les enfants ne le voient pas encore</p>}
+              {!examensPrets(r).length && !r.examens.some((e) => e.aVerifier) && <p className="text-sm font-semibold text-accent">Aucun examen : les enfants ne la voient pas encore.</p>}
               <div className="flex gap-2">
                 <button type="button" className={`${boutonSecondaire} min-h-11 flex-1 text-base`} onClick={() => setOuverte(r.id)}>Ouvrir</button>
-                <button type="button" className="rounded-xl px-3 text-sm font-bold text-rose-600" onClick={() => { if (confirm(`Supprimer la matière « ${r.nom} » et ses examens sur cet appareil ?`)) supprimerRevision(r.id); }}>Supprimer</button>
+                <button type="button" className="rounded-xl px-3 text-sm font-bold text-rose-600" onClick={() => { if (confirm(`Supprimer la matière « ${r.nom} » et ses examens sur cet appareil ?`)) supprimer(r.id); }}>Supprimer</button>
               </div>
             </li>
           ))}
@@ -71,11 +91,7 @@ export function Revisions({ d }: { d: Donnees }) {
         <button type="button" className={boutonPrincipal} onClick={() => setCreation(true)}>➕ Nouvelle matière de révision</button>
       )}
 
-      <AjouterExamen
-        matieres={revisions}
-        onImporte={(noms) => setMessage(`Importé ✓ ${noms}. Ouvre la matière pour vérifier l'examen et choisir les enfants.`)}
-        onBrouillon={(id, ex) => { setBrouillon(ex); setOuverte(id); }}
-      />
+      <ImporterLien onImporte={(noms) => setMessage(`Importé ✓ ${noms}. Ouvre la matière pour vérifier l'examen et choisir les enfants.`)} />
     </section>
   );
 }
@@ -110,7 +126,7 @@ function NouvelleMatiere({ d, onFini }: { d: Donnees; onFini: (id?: string) => v
         e.preventDefault();
         if (!nom.trim()) return;
         const id = nouvelId();
-        enregistrerRevision({ id, nom: nom.trim().slice(0, 40), icone, profils, examens: [], creeLe: Date.now() });
+        sauver({ id, nom: nom.trim().slice(0, 40), icone, profils, examens: [], creeLe: Date.now() });
         onFini(id);
       }}
     >
@@ -134,26 +150,13 @@ function NouvelleMatiere({ d, onFini }: { d: Donnees; onFini: (id?: string) => v
   );
 }
 
-/** Ajouter un examen : deux façons au choix (lien préparé par Claude, ou scanner le cahier avec le téléphone). */
-function AjouterExamen({ matieres, onImporte, onBrouillon }: { matieres: MatiereRevision[]; onImporte: (noms: string) => void; onBrouillon: (matiereId: string, ex: ExamenRevision) => void }) {
-  const [mode, setMode] = useState<"lien" | "scan" | null>(null);
+/** Examen préparé par Claude (lien « …#revision=… ») à coller ici. */
+function ImporterLien({ onImporte }: { onImporte: (noms: string) => void }) {
   return (
-    <section className="flex flex-col gap-3 rounded-3xl bg-surface p-5 ring-1 ring-bordure" aria-labelledby="titre-ajouter">
-      <h3 id="titre-ajouter" className="text-xl font-semibold">📥 Ajouter un examen</h3>
-      <p className="text-sm text-texte-doux">Choisis comment :</p>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <button type="button" aria-pressed={mode === "scan"} onClick={() => setMode("scan")} className={`rounded-2xl p-4 text-left ring-2 ${mode === "scan" ? "bg-primaire-doux ring-primaire" : "ring-bordure"}`}>
-          <span className="block font-titre text-lg font-semibold">📷 Scanner le cahier</span>
-          <span className="text-sm text-texte-doux">Photographie les pages avec ton téléphone : un examen est proposé tout de suite.</span>
-        </button>
-        <button type="button" aria-pressed={mode === "lien"} onClick={() => setMode("lien")} className={`rounded-2xl p-4 text-left ring-2 ${mode === "lien" ? "bg-primaire-doux ring-primaire" : "ring-bordure"}`}>
-          <span className="block font-titre text-lg font-semibold">🔗 Coller un lien</span>
-          <span className="text-sm text-texte-doux">Un examen préparé par Claude à partir de tes photos (questions plus variées).</span>
-        </button>
-      </div>
-      {mode === "scan" && <Scanner matieres={matieres} onBrouillon={onBrouillon} />}
-      {mode === "lien" && <Importer onImporte={onImporte} />}
-    </section>
+    <details className="rounded-3xl bg-surface p-5 ring-1 ring-bordure">
+      <summary className="cursor-pointer font-titre text-lg font-semibold">🔗 J&apos;ai un lien d&apos;examen préparé par Claude</summary>
+      <div className="mt-3"><Importer onImporte={onImporte} /></div>
+    </details>
   );
 }
 
@@ -169,6 +172,8 @@ function Importer({ onImporte }: { onImporte: (noms: string) => void }) {
         const recues = await decoderRevisions(code);
         if (!recues) return setErreur("Ce lien n'est pas une révision KidsSchool valide.");
         installerRevisions(recues);
+        const apres = lireDonnees();
+        if (apres && synchroActive(apres)) for (const r of recues) { const m = apres.revisions?.find((x) => x.id === r.id); if (m) sauver(m); }
         setErreur(null);
         setTexte("");
         onImporte(recues.map((m) => `${m.icone} ${m.nom} (${m.examens.length} examen${m.examens.length > 1 ? "s" : ""})`).join(", "));
@@ -182,22 +187,33 @@ function Importer({ onImporte }: { onImporte: (noms: string) => void }) {
   );
 }
 
-function Matiere({ m, d, brouillon, onFermer }: { m: MatiereRevision; d: Donnees; brouillon?: ExamenRevision; onFermer: () => void }) {
-  // brouillon : examen créé par le scanner, pas encore enregistré (le parent le vérifie d'abord).
-  const [edition, setEdition] = useState<ExamenRevision | "nouveau" | null>(brouillon ?? null);
+function Matiere({ m, d, onFermer }: { m: MatiereRevision; d: Donnees; onFermer: () => void }) {
+  const [edition, setEdition] = useState<ExamenRevision | "nouveau" | null>(null);
+  const [scan, setScan] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [apercu, setApercu] = useState<string | null>(null);
+  const auto = synchroActive(d);
+  const prets = examensPrets(m);
+
+  /** Enregistre puis dit clairement si la matière est partie vers les appareils des enfants. */
+  const enregistrer = async (nouvelle: MatiereRevision, fait: string) => {
+    setMessage(fait);
+    const envoi = await sauver(nouvelle);
+    if (envoi === true) setMessage(`${fait} ${examensPrets(nouvelle).length ? "Envoyé tout seul aux appareils des enfants ✓" : ""}`.trim());
+    else if (envoi === false) setMessage(`${fait} ⚠️ Pas d'Internet : l'envoi aux enfants n'est pas parti. Reviens ici avec Internet et touche « Renvoyer aux enfants ».`);
+  };
 
   if (edition) {
+    const nouveau = edition === "nouveau";
     return (
       <EditeurExamen
-        examen={edition === "nouveau" ? undefined : edition}
-        aVerifier={edition !== "nouveau" && !m.examens.some((x) => x.id === edition.id)}
+        examen={nouveau ? undefined : edition}
+        aVerifier={!nouveau && !!edition.aVerifier}
         onAnnuler={() => setEdition(null)}
         onEnregistrer={(ex) => {
-          enregistrerRevision({ ...m, examens: m.examens.some((x) => x.id === ex.id) ? m.examens.map((x) => (x.id === ex.id ? ex : x)) : [...m.examens, ex] });
+          const pret = { ...ex, aVerifier: undefined };
           setEdition(null);
-          setMessage(`Examen « ${ex.titre} » enregistré ✓`);
+          enregistrer({ ...m, examens: m.examens.some((x) => x.id === ex.id) ? m.examens.map((x) => (x.id === ex.id ? pret : x)) : [...m.examens, pret] }, `Examen « ${ex.titre} » enregistré ✓`);
         }}
       />
     );
@@ -208,41 +224,88 @@ function Matiere({ m, d, brouillon, onFermer }: { m: MatiereRevision; d: Donnees
       <button type="button" className={`${petitBouton} self-start`} onClick={onFermer}>← Toutes les matières</button>
       <div className="flex flex-col gap-3 rounded-3xl bg-surface p-5 ring-1 ring-bordure">
         <h2 className="text-2xl font-semibold">{m.icone} {m.nom}</h2>
-        <ChoixEnfants d={d} valeur={m.profils} onChange={(profils) => enregistrerRevision({ ...m, profils })} />
-        <button
-          type="button"
-          className={`${boutonPrincipal} min-h-12 text-base`}
-          onClick={async () => partager(lienRevisions(await encoderRevisions([m])), `Nouvelle révision KidsSchool : ${m.nom}. Ouvre ce lien sur ton appareil :`, setMessage)}
-        >
-          📲 Envoyer cette matière aux appareils des enfants
-        </button>
-        <p className="text-sm text-texte-doux">À refaire après chaque nouvel examen : l&apos;enfant ouvre le lien et la révision s&apos;ajoute sur son appareil.</p>
+        <ChoixEnfants d={d} valeur={m.profils} onChange={(profils) => enregistrer({ ...m, profils }, "Enfants mis à jour ✓")} />
+        {!m.profils.length && <p className="font-semibold text-accent">Coche au moins un enfant, sinon personne ne verra cette matière.</p>}
       </div>
 
-      {message && <p role="status" className="break-all rounded-2xl bg-primaire-doux px-4 py-3 font-semibold">{message}</p>}
+      {message && <p role="status" className="rounded-2xl bg-primaire-doux px-4 py-3 font-semibold">{message}</p>}
 
-      <ul className="flex flex-col gap-3">
-        {m.examens.map((e) => (
-          <li key={e.id} className="rounded-3xl bg-surface p-4 ring-1 ring-bordure">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-titre text-lg font-semibold">📝 {e.titre} <span className="font-sans text-sm text-texte-doux">· {e.questions.length} questions</span></p>
-              <div className="flex gap-2">
-                <button type="button" className={petitBouton} onClick={() => setApercu(apercu === e.id ? null : e.id)}>{apercu === e.id ? "Masquer" : "Voir"}</button>
-                <button type="button" className={petitBouton} onClick={() => setEdition(e)}>Modifier</button>
-                <button type="button" className="rounded-xl px-3 text-sm font-bold text-rose-600" onClick={() => { if (confirm(`Supprimer l'examen « ${e.titre} » ?`)) enregistrerRevision({ ...m, examens: m.examens.filter((x) => x.id !== e.id) }); }}>Supprimer</button>
+      <section className="flex flex-col gap-3 rounded-3xl bg-surface p-5 ring-2 ring-primaire" aria-labelledby="titre-ajouter">
+        <h3 id="titre-ajouter" className="text-xl font-semibold">📥 Ajouter un examen</h3>
+        {scan ? (
+          <>
+            <Scanner
+              onExamen={(ex) => {
+                // Enregistré tout de suite (rien ne se perd), mais caché aux enfants tant que le parent ne l'a pas relu.
+                const brouillon = { ...ex, aVerifier: true };
+                enregistrerRevision({ ...m, examens: [...m.examens, brouillon] });
+                setScan(false);
+                setEdition(brouillon);
+              }}
+            />
+            <button type="button" className={boutonSecondaire} onClick={() => setScan(false)}>Fermer le scanner</button>
+          </>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button type="button" className={boutonPrincipal} onClick={() => setScan(true)}>📷 Scanner le cahier</button>
+            <button type="button" className={boutonSecondaire} onClick={() => setEdition("nouveau")}>📝 Créer un examen moi-même</button>
+          </div>
+        )}
+      </section>
+
+      {m.examens.length > 0 && (
+        <ul className="flex flex-col gap-3">
+          {m.examens.map((e) => (
+            <li key={e.id} className={`rounded-3xl bg-surface p-4 ${e.aVerifier ? "ring-2 ring-amber-400" : "ring-1 ring-bordure"}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-titre text-lg font-semibold">📝 {e.titre} <span className="font-sans text-sm text-texte-doux">· {e.questions.length} questions</span></p>
+                <div className="flex gap-2">
+                  {e.aVerifier ? (
+                    <button type="button" className={`${petitBouton} bg-amber-100 text-amber-950`} onClick={() => setEdition(e)}>🔍 Vérifier</button>
+                  ) : (
+                    <>
+                      <button type="button" className={petitBouton} onClick={() => setApercu(apercu === e.id ? null : e.id)}>{apercu === e.id ? "Masquer" : "Voir"}</button>
+                      <button type="button" className={petitBouton} onClick={() => setEdition(e)}>Modifier</button>
+                    </>
+                  )}
+                  <button type="button" className="rounded-xl px-3 text-sm font-bold text-rose-600" onClick={() => { if (confirm(`Supprimer l'examen « ${e.titre} » ?`)) enregistrer({ ...m, examens: m.examens.filter((x) => x.id !== e.id) }, "Examen supprimé ✓"); }}>Supprimer</button>
+                </div>
               </div>
-            </div>
-            {apercu === e.id && (
-              <ol className="mt-3 flex list-decimal flex-col gap-2 pl-6 text-sm">
-                {e.questions.map((q, i) => (
-                  <li key={i}><strong>{q.enonce}</strong> → <span className="text-emerald-700 dark:text-emerald-300">{q.type === "choix" ? q.bonne : q.type === "saisie" ? q.acceptees.join(" / ") : q.type === "redaction" ? q.modele : ""}</span></li>
-                ))}
-              </ol>
-            )}
-          </li>
-        ))}
-      </ul>
-      <button type="button" className={boutonPrincipal} onClick={() => setEdition("nouveau")}>➕ Créer un examen moi-même</button>
+              {e.aVerifier && <p className="mt-2 text-sm font-semibold text-amber-800 dark:text-amber-200">⚠️ Pas encore relu : les enfants ne le voient pas. Touche « Vérifier », puis « Enregistrer ».</p>}
+              {apercu === e.id && (
+                <ol className="mt-3 flex list-decimal flex-col gap-2 pl-6 text-sm">
+                  {e.questions.map((q, i) => (
+                    <li key={i}><strong>{q.enonce}</strong> → <span className="text-emerald-700 dark:text-emerald-300">{q.type === "choix" ? q.bonne : q.type === "saisie" ? q.acceptees.join(" / ") : q.type === "redaction" ? q.modele : ""}</span></li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex flex-col gap-2 rounded-3xl bg-surface p-5 ring-1 ring-bordure">
+        <h3 className="text-xl font-semibold">📲 Sur les appareils des enfants</h3>
+        {!prets.length ? (
+          <p className="font-semibold text-texte-doux">Pas encore : ajoute un examen et enregistre-le. Les enfants ne voient pas une matière vide.</p>
+        ) : auto ? (
+          <>
+            <p className="text-texte-doux">Chaque examen enregistré part <strong>tout seul</strong> : la matière apparaît dans « 📚 Mes révisions » de l&apos;enfant à la prochaine ouverture du site (avec Internet).</p>
+            <button type="button" className={petitBouton + " self-start"} onClick={() => enregistrer(m, "Renvoyé ✓")}>🔁 Renvoyer aux enfants</button>
+          </>
+        ) : (
+          <p className="text-texte-doux">Envoie le lien ci-dessous à l&apos;enfant, à refaire après chaque nouvel examen.</p>
+        )}
+        {prets.length > 0 && (
+          <button
+            type="button"
+            className={auto ? `${petitBouton} self-start` : `${boutonPrincipal} min-h-12 text-base`}
+            onClick={async () => partager(lienRevisions(await encoderRevisions([{ ...avecPrenoms(d, m), examens: prets }])), `Nouvelle révision KidsSchool : ${m.nom}. Ouvre ce lien sur ton appareil, dans le navigateur où tu fais KidsSchool :`, setMessage)}
+          >
+            {auto ? "🔗 Envoyer aussi par lien (si elle n'apparaît pas)" : "📲 Envoyer cette matière aux appareils des enfants"}
+          </button>
+        )}
+      </div>
     </section>
   );
 }
@@ -306,7 +369,12 @@ function EditeurExamen({ examen, aVerifier, onAnnuler, onEnregistrer }: { examen
     >
       <div className="flex flex-col gap-3 rounded-3xl bg-surface p-5 ring-2 ring-primaire">
         <h2 className="text-2xl font-semibold">{aVerifier ? "🔍 Vérifie l'examen proposé" : examen ? "✏️ Modifier l'examen" : "📝 Nouvel examen"}</h2>
-        {aVerifier && <p className="rounded-2xl bg-amber-100 p-3 text-sm font-semibold text-amber-950 dark:bg-amber-950 dark:text-amber-50">Créé automatiquement à partir des photos : relis chaque question, corrige les mots mal lus, retire celles qui ne sont pas utiles (✕), puis enregistre.</p>}
+        {aVerifier && (
+          <>
+            <p className="rounded-2xl bg-amber-100 p-3 text-sm font-semibold text-amber-950 dark:bg-amber-950 dark:text-amber-50">Créé automatiquement à partir des photos et gardé de côté. Relis chaque question, corrige les mots mal lus, retire celles qui ne sont pas utiles (✕), puis touche « Enregistrer » : c&apos;est à ce moment que les enfants le reçoivent.</p>
+            <button type="submit" className={boutonPrincipal}>💾 Enregistrer l&apos;examen (déjà relu)</button>
+          </>
+        )}
         <label htmlFor="titre-examen" className="font-semibold">Titre</label>
         <input id="titre-examen" className={champ} value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="ex. Chapitre 3 — La Nouvelle-France" />
         <label htmlFor="notes-examen" className="font-semibold">Fiche de révision (facultatif)</label>

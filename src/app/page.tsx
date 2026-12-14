@@ -8,7 +8,8 @@ import { CreerCodeParent } from "@/components/CreerCodeParent";
 import { FormulaireJoueur } from "@/components/FormulaireJoueur";
 import { Avatar, Chargement, boutonPrincipal, boutonSecondaire, champ } from "@/components/ui";
 import { decoderInstallation, decoderRevisions, type Installation } from "@/lib/fiche";
-import { codeValide, installerProfils, installerRevisions, modifier, useDonnees, type MatiereRevision, type Profil } from "@/lib/stockage";
+import { codeValide, installerProfils, installerRevisions, lireDonnees, modifier, useDonnees, type MatiereRevision, type Profil } from "@/lib/stockage";
+import { recupererRevisions } from "@/lib/synchro";
 
 export default function Entree() {
   const d = useDonnees();
@@ -28,6 +29,8 @@ export default function Entree() {
       if (r) decoderRevisions(r[1]).then((rev) => rev && setRevisionsRecues(rev));
     };
     lire();
+    // Révisions envoyées toutes seules par les parents (boîte en ligne).
+    recupererRevisions(lireDonnees()).catch(() => {});
     // Le lien peut être ouvert alors que le site est déjà affiché dans l'onglet.
     window.addEventListener("hashchange", lire);
     return () => window.removeEventListener("hashchange", lire);

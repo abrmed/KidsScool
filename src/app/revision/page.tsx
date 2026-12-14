@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 import { Chargement, LienRetour, Page, boutonPrincipal } from "@/components/ui";
-import { useDonnees } from "@/lib/stockage";
+import { examensPrets, useDonnees } from "@/lib/stockage";
 
 export default function PageRevision() {
   return (
@@ -39,7 +39,7 @@ function Revision() {
         </div>
       </header>
       <ul className="flex flex-col gap-4">
-        {m.examens.map((e) => {
+        {examensPrets(m).map((e) => {
           const essais = faits(e.id);
           const meilleur = essais.length ? Math.max(...essais.map((r) => r.score / r.total)) : null;
           return (

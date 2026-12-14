@@ -242,6 +242,12 @@
 - En maths, le clavier numérique du téléphone n'avait pas le signe −. Le champ de réponse utilise maintenant le clavier normal ; « -5 », « − 5 » et « –5 » sont acceptés.
 - Testé : vérificateur 0 problème ; navigateur 74/74.
 
+### Étape Z : correction des Révisions (rien n'arrivait chez les enfants) — ✅ publié 2026-12-14, ⏳ à confirmer par le parent
+- Problème signalé : matière créée, pages scannées, lien envoyé… et rien chez les enfants.
+- Causes trouvées : (1) l'examen scanné n'était gardé qu'après « Enregistrer » tout en bas (facile à manquer) ; (2) une matière sans examen est cachée aux enfants ; (3) le scanner était sous la liste, pas dans la matière, et proposait par défaut la première matière ; (4) photos de téléphone très lourdes (lecture lente, page qui peut se fermer) ; (5) sur iPhone, l'icône d'écran d'accueil ne partage pas sa mémoire avec Safari, où le lien s'ouvre ; (6) profil d'enfant créé à part sur son appareil (autre identifiant).
+- Corrections : scanner dans la matière ; examen scanné gardé tout de suite, marqué « à vérifier » et caché aux enfants jusqu'à « Enregistrer » (bouton aussi en haut) ; photos réduites avant lecture ; étapes de chargement affichées ; les révisions partent **toutes seules** par la boîte chiffrée (comme les résultats) et l'enfant est retrouvé par identifiant ou prénom ; le lien reste en secours.
+- Testé : vérificateur 0 problème ; navigateur 78/78 (scan dans la matière, examen gardé, arrivée automatique sur un appareil neuf, matière non assignée invisible).
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.

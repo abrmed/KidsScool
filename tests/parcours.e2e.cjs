@@ -360,22 +360,23 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   await p.click("text=Enregistrer l'examen");
   ok(await p.isVisible("text=Examen « DÉMO Chapitre 2 » enregistré"), "Révisions : le parent crée une matière et un examen");
   await capture(p, S, "s7f-revision-parent");
-  await p.click("text=Envoyer cette matière aux appareils"); await p.waitForSelector("text=Lien copié");
+  ok(await attendre(() => p.isVisible("text=Envoyé tout seul aux appareils des enfants")), "Révisions : l'examen enregistré part tout seul vers les appareils des enfants");
+  await p.click("text=Envoyer aussi par lien"); await p.waitForSelector("text=Lien copié");
   const lienRevision = await p.evaluate(() => navigator.clipboard.readText());
-  await p.click("text=Toutes les matières"); await p.click("text=Coller un lien");
+  await p.click("text=Toutes les matières"); await p.click("text=J'ai un lien d'examen préparé par Claude");
   await p.fill('textarea[placeholder^="https"]', require("child_process").execSync(`npx tsx scripts/creer-revision.ts tests/revision-demo.json ${URL}`, { cwd: __dirname + "/.." }).toString().trim().split("\n").pop());
   await p.locator("button", { hasText: /^Importer$/ }).click();
   await p.waitForSelector("text=Importé ✓", { timeout: 5000 }).catch(() => {});
   ok(await p.isVisible("text=Importé ✓ 🔬 DÉMO Sciences (1 examen)"), "Révisions : examen préparé par Claude importé par lien");
-  // Scanner une page de cahier (photo DÉMO) : texte lu dans le navigateur, examen proposé puis vérifié par le parent
+  // Scanner une page de cahier (photo DÉMO) DEPUIS la matière : texte lu dans le navigateur, examen gardé de côté puis vérifié par le parent
   const photo = await b.newPage({ viewport: { width: 900, height: 700 } });
   await photo.setContent(`<body style="background:#fff;font:26px Georgia;padding:40px;line-height:1.5"><h2>DÉMO Chapitre 3 — Les volcans</h2>
     <p>Un volcan est une ouverture dans la croûte terrestre. Le magma remonte vers la surface et devient de la lave.
     Le Kilauea se trouve à Hawaï et il est très actif. Les cendres volcaniques peuvent voyager sur des centaines de kilomètres.
     Une éruption explosive projette des gaz et des roches. Les scientifiques qui étudient les volcans sont des volcanologues.</p></body>`);
   await photo.screenshot({ path: S + "/cahier-demo.png" }); await photo.close();
-  await p.click("text=Scanner le cahier");
-  await p.selectOption("#scan-matiere", { label: "🔬 DÉMO Sciences" });
+  await p.locator("li", { hasText: "DÉMO Sciences" }).locator("text=Ouvrir").click();
+  await p.click("text=📷 Scanner le cahier");
   await p.setInputFiles('input[aria-label="Choisir des photos"]', S + "/cahier-demo.png");
   await p.waitForSelector("#texte-lu", { timeout: 120000 });
   const lu = await p.inputValue("#texte-lu");
@@ -385,8 +386,25 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   const nbQ = await p.locator('[aria-label^="Énoncé de la question"]').count();
   ok(nbQ >= 3, `Scanner : examen proposé à vérifier (${nbQ} questions)`);
   await capture(p, S, "s7g-scan-examen");
-  await p.click("text=Enregistrer l'examen");
+  await p.locator("button", { hasText: /^Annuler$/ }).click();
+  ok(await p.isVisible("text=Pas encore relu : les enfants ne le voient pas"), "Scanner : examen gardé même si le parent quitte sans enregistrer (marqué « à vérifier »)");
+  await p.click("text=🔍 Vérifier"); await p.waitForSelector("text=Vérifie l'examen proposé");
+  await p.locator("button", { hasText: /^💾 Enregistrer l'examen$/ }).click();
   ok(await p.isVisible("text=Examen « DÉMO Les volcans » enregistré"), "Scanner : examen enregistré dans la matière");
+  await attendre(() => p.isVisible("text=Envoyé tout seul"));
+  await capture(p, S, "s7h-matiere");
+  // Appareil de l'enfant 2 (neuf) : la matière arrive TOUTE SEULE (sans lien), avec ses 2 examens ; l'autre matière (pas assignée) n'apparaît pas
+  const ctxK = await b.newContext({ ...tel }); await brancherBoite(ctxK);
+  const pk = await ctxK.newPage();
+  await pk.goto(lienInstall); await pk.click("text=Installer mon profil"); await pk.waitForSelector("text=Tape ton code secret");
+  await pk.fill("#code-secret", "9753"); await pk.click("text=Entrer"); await pk.waitForSelector("text=Mes matières");
+  await pk.waitForSelector("text=Mes révisions", { timeout: 10000 }).catch(() => {});
+  const accueilK = await pk.textContent("main");
+  ok(accueilK.includes("DÉMO Sciences") && !accueilK.includes("DÉMO Univers social"), "Révisions : la matière arrive toute seule sur l'appareil de l'enfant assigné (sans lien)");
+  await pk.click("text=DÉMO Sciences"); await pk.waitForSelector("text=DÉMO Les volcans");
+  ok(await pk.locator("text=Commencer l'examen").count() === 2, "Révisions : l'enfant voit les 2 examens relus");
+  await capture(pk, S, "s7i-revision-enfant");
+  await ctxK.close();
   await p.click("text=Toutes les matières");
 
   // 8. L'enfant voit le message de ses parents (sans les choix multiples)

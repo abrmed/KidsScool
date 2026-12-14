@@ -7,7 +7,7 @@ import { Avatar, Chargement, LienRetour, Page } from "@/components/ui";
 import { MATIERES, NIVEAUX } from "@/contenu";
 import { parcoursDe } from "@/lib/parcours";
 import { encoderFiche, lienFiche } from "@/lib/fiche";
-import { deposerEnAttente, synchroActive } from "@/lib/synchro";
+import { deposerEnAttente, recupererRevisions, synchroActive } from "@/lib/synchro";
 import { changerCodeJoueur, codeValide, fichesNonEnvoyees, formatCodeValide, lireDonnees, marquerEnvoyees, niveauXp, revisionsDe, serieActuelle, useDonnees, type Profil, type Resultat } from "@/lib/stockage";
 import { champ } from "@/components/ui";
 
@@ -28,10 +28,17 @@ export default function AccueilEleve() {
   const actif = synchroActive(d);
   useEffect(() => {
     if (!actif) return;
-    const envoyer = () => { const x = lireDonnees(); if (x) deposerEnAttente(x).catch(() => {}); };
+    // … et on reçoit les révisions préparées par les parents (à l'ouverture, au retour d'Internet et sur la page).
+    const envoyer = () => {
+      const x = lireDonnees();
+      if (x) deposerEnAttente(x).catch(() => {});
+      recupererRevisions(lireDonnees()).catch(() => {});
+    };
     envoyer();
+    const surFocus = () => document.visibilityState === "visible" && envoyer();
     window.addEventListener("online", envoyer);
-    return () => window.removeEventListener("online", envoyer);
+    document.addEventListener("visibilitychange", surFocus);
+    return () => { window.removeEventListener("online", envoyer); document.removeEventListener("visibilitychange", surFocus); };
   }, [actif]);
   if (!d || !profil) return <Chargement />;
 
