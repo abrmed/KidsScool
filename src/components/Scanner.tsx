@@ -6,23 +6,45 @@ import { nouvelId, type ExamenRevision } from "@/lib/stockage";
 import { boutonPrincipal, boutonSecondaire, champ } from "./ui";
 
 type Langue = "fra" | "eng";
-type Lecteur = { lire: (image: Blob) => Promise<string>; fermer: () => Promise<unknown> };
+type Lu = { texte: string; confiance: number; retirees: number };
+type Lecteur = { lire: (image: HTMLCanvasElement) => Promise<Lu>; fermer: () => Promise<unknown> };
 
-/** Les photos de téléphone sont énormes (12 Mpx et plus) : on les réduit avant la lecture,
- *  sinon la lecture est très lente et le navigateur du téléphone peut fermer la page faute de mémoire. */
-async function reduire(fichier: File, cote = 2200): Promise<Blob> {
+/** Confiance du lecteur (0 à 100) en dessous de laquelle la photo est sans doute tournée ou illisible. */
+const CONFIANCE_BONNE = 70;
+const CONFIANCE_MINIMUM = 50;
+/** Une ligne lue avec moins de confiance est retirée (souvent de l'écriture à la main ou une tache). */
+const CONFIANCE_LIGNE = 55;
+
+/** Ouvre la photo en respectant son sens (l'étiquette « tourner » des iPhone), réduite pour la lecture :
+ *  les photos de téléphone sont énormes (12 Mpx et plus), la lecture serait très lente et le navigateur pourrait fermer la page. */
+async function preparer(fichier: File, cote = 2200): Promise<HTMLCanvasElement> {
+  const url = URL.createObjectURL(fichier);
   try {
-    const image = await createImageBitmap(fichier);
-    const r = Math.min(1, cote / Math.max(image.width, image.height));
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const r = Math.min(1, cote / Math.max(image.naturalWidth, image.naturalHeight));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(image.width * r);
-    canvas.height = Math.round(image.height * r);
+    canvas.width = Math.round(image.naturalWidth * r);
+    canvas.height = Math.round(image.naturalHeight * r);
     canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
-    image.close();
-    return await new Promise<Blob>((ok, non) => canvas.toBlob((b) => (b ? ok(b) : non(new Error("image"))), "image/jpeg", 0.92));
-  } catch {
-    return fichier; // format que le navigateur ne sait pas réduire : on essaie tel quel
+    return canvas;
+  } finally {
+    URL.revokeObjectURL(url);
   }
+}
+
+/** La même photo tournée de 90, 180 ou 270 degrés. */
+function tourner(source: HTMLCanvasElement, angle: number): HTMLCanvasElement {
+  const droit = angle === 180;
+  const c = document.createElement("canvas");
+  c.width = droit ? source.width : source.height;
+  c.height = droit ? source.height : source.width;
+  const g = c.getContext("2d")!;
+  g.translate(c.width / 2, c.height / 2);
+  g.rotate((angle * Math.PI) / 180);
+  g.drawImage(source, -source.width / 2, -source.height / 2);
+  return c;
 }
 
 const ETAPES: Record<string, string> = {
@@ -44,7 +66,29 @@ async function creerLecteur(langue: Langue, etat: (etape: string, p: number) => 
     workerBlobURL: false,
     logger: (m: { status: string; progress: number }) => { if (ETAPES[m.status]) etat(ETAPES[m.status], m.progress); },
   });
-  return { lire: async (image) => (await worker.recognize(image)).data.text, fermer: () => worker.terminate() };
+  return {
+    lire: async (image) => {
+      const { data } = await worker.recognize(image, {}, { text: true, blocks: true });
+      const lignes = (data.blocks ?? []).flatMap((b) => b.paragraphs.flatMap((p) => p.lines));
+      // Garde les lignes bien lues, avec assez de lettres (le reste : écriture à la main, dessins, taches).
+      const bonnes = lignes.filter((l) => l.confidence >= CONFIANCE_LIGNE && (l.text.match(/\p{L}/gu) ?? []).length >= 2);
+      return { texte: bonnes.map((l) => l.text.trim()).join("\n"), confiance: data.confidence, retirees: lignes.length - bonnes.length };
+    },
+    fermer: () => worker.terminate(),
+  };
+}
+
+/** Lit la photo ; si elle semble couchée ou à l'envers (confiance basse), la redresse et garde le meilleur sens. */
+async function lireRedressee(lecteur: Lecteur, photo: HTMLCanvasElement, redresser: () => void): Promise<Lu> {
+  let meilleur = await lecteur.lire(photo);
+  if (meilleur.confiance >= CONFIANCE_BONNE) return meilleur;
+  redresser();
+  for (const angle of [90, 270, 180]) {
+    const essai = await lecteur.lire(tourner(photo, angle));
+    if (essai.confiance > meilleur.confiance) meilleur = essai;
+    if (meilleur.confiance >= CONFIANCE_BONNE + 10) break;
+  }
+  return meilleur;
 }
 
 export function Scanner({ onExamen }: { onExamen: (examen: ExamenRevision) => void }) {
@@ -65,6 +109,7 @@ export function Scanner({ onExamen }: { onExamen: (examen: ExamenRevision) => vo
     let lu = texte;
     let numero = 0;
     let lues = 0;
+    const avis: string[] = [];
     let lecteur: Lecteur | null = null;
     try {
       lecteur = await creerLecteur(langue, (etape, p) => setEtat(`📖 ${etape}${etape === "Lecture" ? ` de la photo ${photos + numero}` : ""}… ${Math.round(p * 100)} %`));
@@ -72,9 +117,17 @@ export function Scanner({ onExamen }: { onExamen: (examen: ExamenRevision) => vo
         numero++;
         setEtat(`📖 Lecture de la photo ${photos + numero}… 0 %`);
         try {
-          const t = (await lecteur.lire(await reduire(f))).trim();
-          if (t) { lu = `${lu}${lu ? "\n\n" : ""}${t}`; setTexte(lu); lues++; }
-          else setErreur(`Aucun texte trouvé sur la photo ${photos + numero}. Reprends-la plus près, bien éclairée, la page à plat.`);
+          const n = photos + numero;
+          const r = await lireRedressee(lecteur, await preparer(f), () => setEtat(`🔄 La photo ${n} semble tournée : je la redresse…`));
+          if (r.confiance < CONFIANCE_MINIMUM || !r.texte.trim()) {
+            avis.push(`La photo ${n} est illisible : elle est floue, trop loin, ou c'est surtout de l'écriture à la main. Reprends-la de plus près, bien éclairée, la page à plat.`);
+          } else {
+            lu = `${lu}${lu ? "\n\n" : ""}${r.texte.trim()}`;
+            setTexte(lu);
+            lues++;
+            if (r.retirees >= 3) avis.push(`Photo ${n} : ${r.retirees} lignes mal lues ont été retirées (souvent l'écriture à la main).`);
+          }
+          setErreur(avis.join(" ") || null);
         } catch {
           setErreur(`La photo ${photos + numero} n'a pas pu être lue. Réessaie avec une photo plus nette, bien éclairée, la page à plat.`);
         }

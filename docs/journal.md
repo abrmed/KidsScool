@@ -264,6 +264,12 @@
 - Chaque scan crée 5 étapes : Découverte (vrai/faux), Choix, Avec indice (1re lettre + nombre de lettres), Sans indice, Examen final. Étape suivante ouverte à 80 %. Barre de progression, « À toi ! », cadenas.
 - Testé : navigateur 83/83 (étapes 1 et 2 réussies → étape 3 ouverte avec indice, étape 4 encore fermée).
 
+### Étape AD : scan qui donnait des caractères incompréhensibles — ✅ publié 2026-12-16, ⏳ à confirmer par le parent
+- Problème signalé : après le scan, le texte était du charabia.
+- Cause reproduite avec des photos DÉMO : une photo **couchée** (téléphone tenu en paysage, ou sens de la photo ignoré par le navigateur) ou **à l'envers** donne exactement ce charabia (confiance 35-40 au lieu de 94).
+- Corrections : photo ouverte en respectant son sens ; si la confiance est basse, la photo est tournée automatiquement et le meilleur sens est gardé ; lignes mal lues (écriture à la main, taches) retirées ; message clair si la photo est illisible.
+- Testé : photos DÉMO droite, couchée, à l'envers, sombre et floue → texte correct ; photo très floue → message « illisible » ; navigateur 83/83.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.

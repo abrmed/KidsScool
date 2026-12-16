@@ -379,12 +379,20 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
     <p>Un volcan est une ouverture dans la croûte terrestre. Le magma remonte vers la surface et devient de la lave.
     Le Kilauea se trouve à Hawaï et il est très actif. Les cendres volcaniques peuvent voyager sur des centaines de kilomètres.
     Une éruption explosive projette des gaz et des roches. Les scientifiques qui étudient les volcans sont des volcanologues.</p></body>`);
-  await photo.screenshot({ path: S + "/cahier-demo.png" }); await photo.close();
+  const droite = (await photo.screenshot()).toString("base64");
+  // Photo COUCHÉE (tournée de 90°, comme un téléphone tenu en paysage) : le scanner doit la redresser tout seul.
+  const couchee = await photo.evaluate(async (b64) => {
+    const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode();
+    const c = document.createElement("canvas"); c.width = img.height; c.height = img.width;
+    const g = c.getContext("2d"); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(img, 0, 0);
+    return c.toDataURL("image/png").split(",")[1];
+  }, droite);
+  require("fs").writeFileSync(S + "/cahier-demo.png", Buffer.from(couchee, "base64")); await photo.close();
   await p.click("text=📷 Scanner le cahier d'exercices");
   await p.setInputFiles('input[aria-label="Choisir des photos"]', S + "/cahier-demo.png");
   await p.waitForSelector("#texte-lu", { timeout: 120000 });
   const lu = await p.inputValue("#texte-lu");
-  ok(/volcan/i.test(lu) && /magma/i.test(lu), "Scanner : le texte de la photo est lu dans le navigateur");
+  ok(/volcan/i.test(lu) && /magma/i.test(lu), "Scanner : photo couchée redressée toute seule, texte lu dans le navigateur");
   await p.fill("#titre-scan", "DÉMO Les volcans"); await p.click("text=Créer le programme de révision");
   await p.waitForSelector("text=Vérifie l'examen proposé");
   const nbQ = Number((await p.textContent("main")).match(/Banque de (\d+) questions/)?.[1] ?? 0);
