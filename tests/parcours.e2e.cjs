@@ -492,6 +492,11 @@ const capture = async (p, S, nom) => { await p.waitForTimeout(900); await p.scre
   const lienRetour = await p2.evaluate(() => navigator.clipboard.readText());
   await p.goto(lienRetour); await p.waitForSelector("text=Nouveau message reçu");
   ok(true, "Commentaires envoyés par lien : reçus sur l'appareil de l'enfant");
+  // Les deux appareils de parents affichent le même numéro de famille (ils sont reliés)
+  const numero = async (page) => (await page.textContent("main")).match(/Famille n° (\w{4})/)?.[1];
+  const n2 = await numero(p2);
+  await p.goto(URL + "/parents/"); await p.fill("#code", "2468"); await p.click("text=Ouvrir"); await p.waitForSelector("text=/Famille n°/");
+  ok(n2 && n2 === (await numero(p)), `Espace parents : même numéro de famille sur les deux appareils (${n2})`);
   // Espace parents → Joueurs : ouvrir directement le profil d'un enfant (sans son code)
   await p2.click("text=🎒 Joueurs"); await p2.locator("li", { hasText: "Démo Élève 2" }).locator("text=Ouvrir son profil").click();
   await p2.waitForSelector("text=Mes matières");

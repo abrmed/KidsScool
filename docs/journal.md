@@ -270,6 +270,12 @@
 - Corrections : photo ouverte en respectant son sens ; si la confiance est basse, la photo est tournée automatiquement et le meilleur sens est gardé ; lignes mal lues (écriture à la main, taches) retirées ; message clair si la photo est illisible.
 - Testé : photos DÉMO droite, couchée, à l'envers, sombre et floue → texte correct ; photo très floue → message « illisible » ; navigateur 83/83.
 
+### Étape AE : savoir si un appareil est relié à la famille — ✅ publié 2026-12-16, ⏳ à confirmer par le parent
+- Signalé : la révision créée sur le téléphone n'apparaît pas dans le profil de l'enfant ouvert sur l'ordinateur.
+- Cause la plus probable : l'ordinateur n'est pas relié à la même famille (configuré à part), donc rien n'y arrive.
+- Ajout : « 🏠 Famille n° XXXX » dans l'Espace parents (même numéro = appareils reliés) ; avertissement si l'appareil n'est pas relié.
+- Testé : navigateur 84/84 + avertissement vérifié.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.

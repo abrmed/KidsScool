@@ -148,6 +148,13 @@ function Contenu({ d, onFermer }: { d: Donnees; onFermer: () => void }) {
   );
 }
 
+/** Petit numéro lisible tiré du jeton de famille : deux appareils reliés à la même famille affichent le même numéro. */
+function numeroFamille(jeton: string) {
+  let h = 2166136261;
+  for (const c of jeton) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0).toString(36).toUpperCase().padStart(4, "0").slice(-4);
+}
+
 /** Résultats envoyés automatiquement par les appareils des enfants : vérifiés à l'ouverture, chaque minute et au retour sur la page. */
 function Synchro({ d }: { d: Donnees }) {
   const actif = synchroActive(d);
@@ -173,8 +180,17 @@ function Synchro({ d }: { d: Donnees }) {
   }, [actif]);
 
   if (!synchroConfiguree()) return null;
+  if (!actif) {
+    return (
+      <p role="status" className="rounded-2xl bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-950 dark:bg-amber-950 dark:text-amber-50">
+        ⚠️ Cet appareil n&apos;est pas relié à la famille : les résultats et les révisions des autres appareils n&apos;arrivent pas ici.
+        Sur l&apos;appareil où tout fonctionne : Espace parents → 🎒 Joueurs → « Inviter l&apos;autre parent », puis ouvre ce lien sur cet appareil.
+      </p>
+    );
+  }
   return (
     <p role="status" className="rounded-2xl bg-surface px-4 py-3 text-sm font-semibold ring-1 ring-bordure">
+      <span className="mr-1 rounded-lg bg-primaire-doux px-2 py-0.5 font-bold">🏠 Famille n° {numeroFamille(d.famille!)}</span>
       {etat === "erreur"
         ? "⚠️ Impossible de vérifier les nouveaux résultats (pas d'Internet ?). Nouvel essai dans une minute."
         : etat && typeof etat === "object"
