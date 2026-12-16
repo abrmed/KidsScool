@@ -3,7 +3,7 @@
 // une seule question par phrase du cahier avant d'y revenir.
 import { cleQuestion, melanger } from "@/contenu/outils";
 import type { Matiere, MatiereId, Question, Unite } from "@/contenu/types";
-import { PAR_SEANCE } from "./examenAuto";
+import { PAR_SEANCE, phraseLisible } from "./examenAuto";
 import type { Donnees, ExamenRevision, Resultat } from "./stockage";
 
 // ── Programme de révision progressif (cahier scanné) ─────────
@@ -92,7 +92,10 @@ export function uniteDeRevision(d: Donnees | null, matiereId: string | null, exa
   for (const r of d.resultats.filter((x) => x.profilId === d.profilActif && (x.uniteId === e.id || x.uniteId.startsWith(`${e.id}#`)))) {
     for (const x of r.reponses) vues.set(cleQuestion(x.question), Math.max(vues.get(cleQuestion(x.question)) ?? 0, r.fin));
   }
-  const banque = etape ? questionsEtape(e, etape) : e.questions;
+  // Examens scannés avant le 2026-12-16 : on écarte les questions faites avec une phrase mal lue (charabia).
+  const lisibles = e.questions.filter((q) => { const p = q.explication.match(/« (.*) »/)?.[1]; return !p || phraseLisible(p); });
+  const propre = lisibles.length >= 5 ? { ...e, questions: lisibles } : e;
+  const banque = etape ? questionsEtape(propre, etape) : propre.questions;
   const unite: Unite = {
     id: etape ? `${e.id}#${etape.n}` : e.id,
     titre: etape ? `${e.titre} · ${etape.icone} Étape ${etape.n} : ${etape.nom}` : e.titre,

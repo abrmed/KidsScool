@@ -17,16 +17,47 @@ type MotCle = { mot: string; debut: number; fin: number; sorte: "nombre" | "nom"
 /** Remet en forme le texte lu : coupures de mots en fin de ligne, retours à la ligne, caractères parasites. */
 export function nettoyerTexte(brut: string) {
   return brut
-    .replace(/[|_~^¬•«»“”"]/g, " ")
     .replace(/(\p{L})-[ \t]*\n\s*(\p{L})/gu, "$1$2")
-    // Titres (ligne courte sans point) : retirés, ils ne font pas de bonnes questions.
     .split("\n")
+    // Listes à puces (• – * ou « e », « o » : puces mal lues) et numéros d'exercices : chaque élément devient une phrase.
+    .map((l) => {
+      const puce = /^\s*(?:[•●▪◦*°»·–—-]|[eoO](?=\s+\p{Lu})|\d{1,2}[.)]?(?=\s+\p{Lu})|[a-h]\)(?=\s))\s*/u;
+      if (!puce.test(l)) return l;
+      const item = l.replace(puce, "").replace(/[\s;:,]+$/, "").trim();
+      return item && !/[.!?]$/.test(item) ? `${item}.` : item;
+    })
+    .map((l) => l.replace(/[|_~^¬•«»“”"]/g, " "))
+    // Titres (ligne courte sans point) : retirés, ils ne font pas de bonnes questions.
     .filter((l) => /[.!?:;,]\s*$/.test(l) || l.trim().split(/\s+/).length > 8 || /^\s*\p{Ll}/u.test(l))
     .join("\n")
     .replace(/\s*\n\s*/g, " ")
     .replace(/\s+([.,;:!?])/g, "$1")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+const VOYELLE = /[aeiouyàâäéèêëîïôöûùüœæ]/i;
+const PETITS_MOTS = new Set(["à", "a", "y", "ô", "ou", "où", "et", "en", "le", "la", "de", "du", "un", "il", "on", "se", "ce", "ne", "sa", "son", "au", "ni", "si", "je", "tu", "me", "te", "nous"]);
+
+/** Mot plausible (pas un débris de lecture comme « SAJarn », « CT;; » ou une lettre isolée). */
+function motPlausible(brut: string) {
+  const m = brut.replace(/^[(«"'’]+|[)»"'’.,;:!?]+$/g, "");
+  if (!m) return true;
+  const elision = m.match(/^(?:[ldjmnstc]|qu|jusqu|lorsqu|puisqu)['’](.+)$/i);
+  if (elision) return motPlausible(elision[1]); // l'ADN, d'aujourd'hui, qu'il
+  if (/^\d+([,.]\d+)?%?$/.test(m)) return true; // nombre
+  if (/[;:!?]/.test(m)) return false; // ponctuation collée au milieu
+  if (m.length === 1) return PETITS_MOTS.has(m.toLowerCase());
+  if (/^\p{Lu}{3,6}$/u.test(m)) return true; // sigle (ADN, ONU)
+  if (!/^\p{Lu}?[\p{Ll}'’-]+$/u.test(m)) return false; // majuscules au milieu, chiffres mêlés
+  return VOYELLE.test(m) || PETITS_MOTS.has(m.toLowerCase());
+}
+
+/** Phrase assez bien lue pour en faire une question (au plus un mot douteux, et jamais plus d'un sur dix). */
+export function phraseLisible(phrase: string) {
+  const mots = phrase.split(/\s+/).filter(Boolean);
+  const douteux = mots.filter((m) => !motPlausible(m)).length;
+  return douteux <= 1 && douteux / Math.max(1, mots.length) <= 0.1;
 }
 
 export function decouperPhrases(texte: string) {
@@ -36,7 +67,7 @@ export function decouperPhrases(texte: string) {
     .filter((p) => {
       const mots = p.split(" ").length;
       const lettres = (p.match(/\p{L}/gu) ?? []).length;
-      return mots >= 5 && mots <= 40 && lettres / p.length > 0.6;
+      return mots >= 5 && mots <= 40 && lettres / p.length > 0.6 && phraseLisible(p);
     });
 }
 

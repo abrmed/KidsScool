@@ -276,6 +276,12 @@
 - Ajout : « 🏠 Famille n° XXXX » dans l'Espace parents (même numéro = appareils reliés) ; avertissement si l'appareil n'est pas relié.
 - Testé : navigateur 84/84 + avertissement vérifié.
 
+### Étape AF : plus jamais de questions en charabia — ✅ publié 2026-12-16, ⏳ à confirmer par le parent
+- Signalé (capture) : examen de sciences du 14 décembre avec des phrases incompréhensibles (« SAJarn j 221 04 … CT;; »).
+- Causes : scan fait avant la correction du 16 décembre ; liste à puces lue comme « e » et collée en une seule phrase.
+- Corrections : puces et numéros séparés ; filtre « phrase lisible » (au plus un mot douteux) à la création ; les anciens examens écartent aussi ces questions quand l'enfant joue.
+- Testé : vérificateur 0 problème (cas de la capture inclus) ; navigateur 84/84.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.

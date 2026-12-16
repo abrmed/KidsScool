@@ -1,3 +1,6 @@
+import { uniteDeRevision } from "../src/lib/revision";
+import type { Donnees } from "../src/lib/stockage";
+import { decouperPhrases } from "../src/lib/examenAuto";
 // Vérifie toutes les unités et tous les niveaux : nombre de questions, doublons,
 // bonnes réponses acceptées par le correcteur, textes sans « NaN » ni « undefined ».
 // Usage : npx tsx scripts/verifier-contenu.ts
@@ -98,6 +101,25 @@ for (const m of MATIERES) if (m.parcours) {
   cas("nombre négatif « -5 »", evaluer(neg, "-5").points === 1);
   cas("nombre négatif « − 5 »", evaluer(neg, "− 5").points === 1);
   cas("nombre négatif « –5 »", evaluer(neg, "–5").points === 1);
+}
+
+// Scanner : les phrases mal lues (charabia) ne deviennent jamais des questions ; les bonnes phrases restent.
+{
+  const lu = "1 Les planètes écuse sont SAJarn j 221 04 a\ne Elles sont plus OM os as dusolen CT;;\n• Les planètes rocheuses sont proches du Soleil\nL'ADN contient l'information génétique des êtres vivants.";
+  const phrases = decouperPhrases(lu);
+  cas("scanner : charabia écarté", !phrases.some((p) => /SAJarn|CT;|OM os/.test(p)));
+  cas("scanner : puce et sigle gardés", phrases.includes("Les planètes rocheuses sont proches du Soleil.") && phrases.some((p) => p.startsWith("L'ADN")));
+}
+
+// Ancien examen scanné avec du charabia : les questions mal lues ne sont plus posées à l'enfant.
+{
+  const bonnes = ["Le Soleil est une étoile.", "La Terre tourne autour du Soleil en 365 jours.", "Mars est surnommée la planète rouge.", "Jupiter est la plus grosse planète.", "Saturne possède de grands anneaux.", "La Lune tourne autour de la Terre."];
+  const mauvaise = "Les planètes écuse sont SAJarn j 221 04 a e Elles sont plus OM os as dusolen CT;; e Elles sont surtout composées de dass.";
+  const q = (p: string): Question => ({ type: "choix", consigne: "Vrai ou faux ?", enonce: p, bonne: "Vrai", autres: ["Faux"], explication: `D'après la fiche : « ${p} »` });
+  const d = { profils: [], profilActif: "x", resultats: [], revisions: [{ id: "m", nom: "DÉMO", icone: "🔬", profils: ["x"], creeLe: 0, examens: [{ id: "e", titre: "DÉMO", creeLe: 0, questions: [...bonnes.map(q), q(mauvaise), q(mauvaise + " ")] }] }] } as unknown as Donnees;
+  const r = uniteDeRevision(d, "m", "e")!;
+  const tirees = r.unite.produire(3, 50, creerHasard(1));
+  cas("révision : questions en charabia écartées d'un ancien examen", tirees.length === bonnes.length && !tirees.some((x) => x.enonce.includes("SAJarn")));
 }
 
 console.log(`${verifiees} questions vérifiées, ${erreurs} problème(s).`);
