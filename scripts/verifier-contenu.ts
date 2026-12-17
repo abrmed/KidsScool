@@ -122,6 +122,20 @@ for (const m of MATIERES) if (m.parcours) {
   cas("révision : questions en charabia écartées d'un ancien examen", tirees.length === bonnes.length && !tirees.some((x) => x.enonce.includes("SAJarn")));
 }
 
+// Pages imprimées : les consignes et questions d'exercices ne deviennent jamais des questions (capture du 16 déc.).
+{
+  const lu = "q À l'aide de crayons de couleur différents, identifie les 3 différentes parties sur l'image suivante: eu.\nExplique pourquoi les feuilles sont vertes.\nQuelle est la fonction des racines ?\nLa cellule est l'unité de base de tous les êtres vivants.\nLes racines absorbent l'eau et les sels minéraux du sol.";
+  const phrases = decouperPhrases(lu);
+  cas("scanner : consignes d'exercices écartées", !phrases.some((p) => /identifie|Explique|Quelle est/.test(p)));
+  cas("scanner : notions du cours gardées", phrases.length === 2 && phrases.some((p) => p.startsWith("La cellule")) && phrases.some((p) => p.startsWith("Les racines")));
+  const bonnes = ["Le Soleil est une étoile.", "La Terre tourne autour du Soleil en 365 jours.", "Mars est surnommée la planète rouge.", "Jupiter est la plus grosse planète.", "Saturne possède de grands anneaux.", "La Lune tourne autour de la Terre."];
+  const consigne = "q À l'aide de crayons de couleur différents, identifie les 3 différentes parties sur l'image suivante: eu.";
+  const q = (p: string, enonce = p, bonne = "Vrai"): Question => ({ type: "choix", consigne: "Vrai ou faux ?", enonce, bonne, autres: [bonne === "Vrai" ? "Faux" : "Vrai"], explication: `D'après la fiche : « ${p} »${bonne === "Faux" ? " Le mot juste est « 3 »." : ""}` });
+  const d = { profils: [], profilActif: "x", resultats: [], revisions: [{ id: "m", nom: "DÉMO", icone: "🔬", profils: ["x"], creeLe: 0, examens: [{ id: "e", titre: "DÉMO", creeLe: 0, questions: [...bonnes.map((p) => q(p)), q(consigne), q(consigne, consigne.replace("3", "1"), "Faux")] }] }] } as unknown as Donnees;
+  const tirees = uniteDeRevision(d, "m", "e")!.unite.produire(3, 50, creerHasard(1));
+  cas("révision : consignes écartées d'un ancien examen", tirees.length === bonnes.length && !tirees.some((x) => x.enonce.includes("identifie")));
+}
+
 console.log(`${verifiees} questions vérifiées, ${erreurs} problème(s).`);
 process.exit(erreurs ? 1 : 0);
 

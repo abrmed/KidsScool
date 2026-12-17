@@ -21,7 +21,7 @@ export function nettoyerTexte(brut: string) {
     .split("\n")
     // Listes à puces (• – * ou « e », « o » : puces mal lues) et numéros d'exercices : chaque élément devient une phrase.
     .map((l) => {
-      const puce = /^\s*(?:[•●▪◦*°»·–—-]|[eoO](?=\s+\p{Lu})|\d{1,2}[.)]?(?=\s+\p{Lu})|[a-h]\)(?=\s))\s*/u;
+      const puce = /^\s*(?:[•●▪◦*°»·–—❑□■☐-]|[eoqO](?=\s+\p{Lu})|\d{1,2}[.)]?(?=\s+\p{Lu})|[a-h]\)(?=\s))\s*/u;
       if (!puce.test(l)) return l;
       const item = l.replace(puce, "").replace(/[\s;:,]+$/, "").trim();
       return item && !/[.!?]$/.test(item) ? `${item}.` : item;
@@ -60,6 +60,34 @@ export function phraseLisible(phrase: string) {
   return douteux <= 1 && douteux / Math.max(1, mots.length) <= 0.1;
 }
 
+// Verbes de consigne (« identifie », « complète », « explique »…) : en début de phrase ou de proposition,
+// ils annoncent un exercice à faire, pas une notion à retenir.
+const CONSIGNES = new Set(
+  (
+    "identifie identifiez indique indiquez nomme nommez complète complétez complete réponds répondez explique expliquez écris écrivez " +
+    "trouve trouvez encercle encerclez souligne soulignez surligne surlignez relie reliez colorie coloriez colore dessine dessinez " +
+    "observe observez décris décrivez compare comparez calcule calculez associe associez coche cochez classe classez donne donnez " +
+    "justifie justifiez précise précisez illustre illustrez place placez trace tracez situe situez schématise remplis remplissez " +
+    "lis lisez consulte consultez utilise utilisez choisis choisissez détermine déterminez démontre démontrez vérifie vérifiez " +
+    "repère repérez nommez énumère énumérez cite citez range rangez découpe découpez colle collez fais faites mesure mesurez " +
+    "identify label circle underline answer explain describe fill complete match write name draw colour color find list choose"
+  ).split(" "),
+);
+const MOTS_EXERCICE = /\b(ci-dessous|ci-dessus|ci-contre|suivante?s?\s*:|l['’]image suivante|le schéma suivant|la figure suivante|le tableau suivant|tes réponses?|ta réponse|ton cahier|below|above|the following)\b/i;
+
+/** Phrase d'exercice (consigne ou question à répondre), à exclure : ce n'est pas une notion du cours. */
+export function phraseConsigne(phrase: string) {
+  const p = phrase.trim();
+  if (/\?\s*$/.test(p) || MOTS_EXERCICE.test(p)) return true;
+  return p.split(/[,;:]/).some((prop) => {
+    const premier = prop.trim().replace(/^[^\p{L}]+/u, "").split(/\s+/)[0]?.toLowerCase() ?? "";
+    return CONSIGNES.has(premier);
+  });
+}
+
+/** Phrase qui peut devenir une question : bien lue et tirée du cours (pas une consigne d'exercice). */
+export const phraseUtilisable = (p: string) => phraseLisible(p) && !phraseConsigne(p);
+
 export function decouperPhrases(texte: string) {
   return nettoyerTexte(texte)
     .split(/(?<=[.!?])\s+/)
@@ -67,7 +95,7 @@ export function decouperPhrases(texte: string) {
     .filter((p) => {
       const mots = p.split(" ").length;
       const lettres = (p.match(/\p{L}/gu) ?? []).length;
-      return mots >= 5 && mots <= 40 && lettres / p.length > 0.6 && phraseLisible(p);
+      return mots >= 5 && mots <= 40 && lettres / p.length > 0.6 && phraseUtilisable(p);
     });
 }
 

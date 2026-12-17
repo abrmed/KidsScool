@@ -282,6 +282,12 @@
 - Corrections : puces et numéros séparés ; filtre « phrase lisible » (au plus un mot douteux) à la création ; les anciens examens écartent aussi ces questions quand l'enfant joue.
 - Testé : vérificateur 0 problème (cas de la capture inclus) ; navigateur 84/84.
 
+### Étape AG : consignes d'exercices exclues des révisions — ✅ publié 2026-12-16, ⏳ à confirmer par le parent
+- Signalé (capture, sciences du 14 décembre) : « q À l'aide de crayons de couleur différents, identifie les 1 différentes parties sur l'image suivante: eu. » posée en vrai ou faux ; demande d'exclure ce qui vient des exercices des pages imprimées.
+- Cause : la consigne d'exercice était prise pour une notion du cours (et la case à cocher lue « q »).
+- Corrections : `phraseConsigne` écarte les phrases d'exercices (verbe de consigne en début de phrase ou de proposition : identifie, explique, complète, réponds…, question finissant par « ? », « ci-dessous », « l'image suivante : »…) ; cases à cocher (q, ❑, □) traitées comme des puces ; les anciens examens écartent aussi ces questions quand l'enfant joue.
+- Testé : vérificateur 0 problème (cas de la capture inclus) ; navigateur 84/84.
+
 ### Prochaines étapes — ⏳ en attente de confirmation
 1. Supprimer l'ancien jeton d'accès Supabase « KidsSchool – Claude » (expiré, plus utilisé) : supabase.com → Account preferences → Access Tokens → Revoke.
 2. (fait) Mise en ligne sur GitHub Pages. (fait) Anciens comptes et tables Supabase supprimés.
